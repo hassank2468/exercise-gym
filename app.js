@@ -1,9 +1,11 @@
+import { configurationError, supabase } from "./auth.js";
+
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "form-gym-companion-v1";
   const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
+  const CALENDAR_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const PREFERENCE_GOALS = {
     feel: "Feel more energetic",
     strength: "Build everyday strength",
@@ -40,7 +42,13 @@
   const SCHEDULE_3 = [0, 2, 4];
   const SCHEDULE_4 = [0, 1, 3, 5];
 
-  let state = loadState();
+  let state = createDefaultState();
+  let currentUser = null;
+  let currentSession = null;
+  let sessionGeneration = 0;
+  let saveTimer = null;
+  let saveQueue = Promise.resolve(true);
+  let saveRevision = 0;
   let selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
   let activeWorkout = null;
   let libraryFilter = "all";
@@ -48,38 +56,307 @@
   let timerInterval = null;
   let timerRemaining = 60;
   let toastTimeout = null;
+  let historyExpanded = false;
+  let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let selectedCalendarDate = toDateKey(new Date());
 
-  function loadState() {
-    const defaults = { target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [] };
+  function createDefaultState() {
+    return { target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [] };
+  }
+
+  function toDateKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+
+  function loadState(saved) {
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return createDefaultState();
+    return {
+      target: saved.target === 4 ? 4 : 3,
+      goal: Object.prototype.hasOwnProperty.call(PREFERENCE_GOALS, saved.goal) ? saved.goal : "feel",
+      customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
+      workouts: Array.isArray(saved.workouts) ? saved.workouts.map(sanitizeWorkout).filter(Boolean).slice(-200) : [],
+      addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : []
+    };
+  }
+
+  function sanitizeWorkout(workout) {
+    if (!workout || typeof workout !== "object" || typeof workout.date !== "string" ||
+      !Number.isFinite(Date.parse(workout.date)) || !["A", "B"].includes(workout.session) ||
+      !Array.isArray(workout.exercises)) return null;
+    return {
+      date: new Date(workout.date).toISOString(),
+      session: workout.session,
+      minutes: Math.max(0, Math.min(1440, Number(workout.minutes) || 0)),
+      notes: typeof workout.notes === "string" ? workout.notes.slice(0, 500) : "",
+      completedSets: Math.max(0, Number(workout.completedSets) || 0),
+      exercises: workout.exercises.filter((exercise) => exercise && typeof exercise.name === "string" && Array.isArray(exercise.sets)).map((exercise) => ({
+        name: exercise.name.slice(0, 100),
+        controlled: exercise.controlled === true,
+        sets: exercise.sets.filter((set) => set && typeof set === "object").slice(0, 20).map((set) => ({
+          reps: Math.max(0, Math.min(99, Number(set.reps) || 0)),
+          rir: Math.max(0, Math.min(20, Number(set.rir) || 0)),
+          done: set.done === true
+        }))
+      })).slice(0, 40)
+    };
+  }
+
+  function setSyncStatus(message, failed) {
+    const status = document.getElementById("sync-status");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("sync-error", Boolean(failed));
+    document.getElementById("retry-sync").hidden = !failed;
+  }
+
+  async function writeProgress(userId, snapshot, revision) {
+    if (!supabase || currentUser?.id !== userId) return false;
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (!saved || typeof saved !== "object") return defaults;
-      return {
-        target: saved.target === 4 ? 4 : 3,
-        goal: Object.prototype.hasOwnProperty.call(PREFERENCE_GOALS, saved.goal) ? saved.goal : "feel",
-        customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
-        workouts: Array.isArray(saved.workouts) ? saved.workouts.filter(isValidWorkout).slice(-200) : [],
-        addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : []
-      };
+      const { error } = await supabase.from("user_progress").upsert({
+        user_id: userId,
+        data: snapshot,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+      if (currentUser?.id === userId && revision === saveRevision) {
+        setSyncStatus("All changes saved to your private account.", false);
+      }
+      return true;
     } catch (error) {
-      console.warn("Could not read the saved workout plan.", error);
-      return defaults;
+      console.error("Could not save your progress to your account.", error);
+      if (currentUser?.id === userId && revision === saveRevision) {
+        setSyncStatus("Sync failed. Your latest change may not be saved.", true);
+        showToast("Your progress could not sync. Check your connection before signing out.");
+      }
+      return false;
     }
   }
 
-  function isValidWorkout(workout) {
-    return workout && typeof workout === "object" &&
-      typeof workout.date === "string" &&
-      (workout.session === "A" || workout.session === "B") &&
-      Array.isArray(workout.exercises);
+  function enqueueProgressSave(userId, snapshot, revision) {
+    const write = () => writeProgress(userId, snapshot, revision);
+    saveQueue = saveQueue.then(write, write);
+    return saveQueue;
   }
 
-  function saveState() {
+  function saveState(immediate) {
+    if (!currentUser || !supabase) return Promise.resolve(false);
+    const userId = currentUser.id;
+    const snapshot = JSON.parse(JSON.stringify(state));
+    const revision = ++saveRevision;
+    setSyncStatus("Saving to your private account…", false);
+    if (saveTimer) window.clearTimeout(saveTimer);
+    if (immediate) {
+      saveTimer = null;
+      return enqueueProgressSave(userId, snapshot, revision);
+    }
+    saveTimer = window.setTimeout(() => {
+      saveTimer = null;
+      void enqueueProgressSave(userId, snapshot, revision);
+    }, 350);
+    return Promise.resolve(true);
+  }
+
+  async function flushPendingSave() {
+    if (saveTimer) return saveState(true);
+    return saveQueue;
+  }
+
+  function setAuthenticated(isAuthenticated) {
+    const shell = document.getElementById("app-shell");
+    const gate = document.getElementById("auth-gate");
+    shell.inert = !isAuthenticated;
+    shell.setAttribute("aria-hidden", String(!isAuthenticated));
+    shell.hidden = !isAuthenticated;
+    gate.hidden = isAuthenticated;
+  }
+
+  function setAuthStatus(message, showRetry) {
+    document.getElementById("auth-status").textContent = message;
+    document.getElementById("auth-retry").hidden = !showRetry;
+  }
+
+  async function applySession(session) {
+    const user = session && session.user;
+    const generation = ++sessionGeneration;
+    currentSession = session;
+    if (!user) {
+      setAuthenticated(false);
+      const authSignOut = document.getElementById("auth-signout");
+      authSignOut.hidden = true;
+      authSignOut.disabled = false;
+      currentUser = null;
+      activeWorkout = null;
+      state = createDefaultState();
+      stopTimer();
+      renderAll();
+      setAuthStatus("Sign in to open your private workout space.", false);
+      return;
+    }
+
+    setAuthenticated(false);
+    document.getElementById("auth-signout").hidden = false;
+    currentUser = null;
+    activeWorkout = null;
+    state = createDefaultState();
+    setAuthStatus("Loading your private progress…", false);
+    let result;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      result = await supabase.from("user_progress").select("data").eq("user_id", user.id).maybeSingle();
     } catch (error) {
-      console.error("Could not save your workout. Check available browser storage.", error);
-      showToast("Your browser couldn't save this change. Check device storage settings.");
+      if (generation !== sessionGeneration) return;
+      console.error("Could not load this account's progress.", error);
+      setAuthStatus("Could not load your account data. Check the connection and try again.", true);
+      return;
+    }
+    const { data, error } = result;
+    if (generation !== sessionGeneration) return;
+    if (error) {
+      console.error("Could not load this account's progress.", error);
+      currentSession = session;
+      setAuthStatus("Could not load your account data. Check the connection and try again.", true);
+      return;
+    }
+    currentUser = user;
+    state = loadState(data && data.data);
+    selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
+    document.getElementById("auth-signout").hidden = true;
+    setAuthenticated(true);
+    renderAll();
+    setSyncStatus("Progress syncs to your private account.", false);
+  }
+
+  async function initializeAuthentication() {
+    const providerButtons = [...document.querySelectorAll("[data-auth-provider]")];
+    const emailButton = document.getElementById("email-signin");
+    if (configurationError) {
+      console.error("The authentication configuration is invalid.", configurationError);
+      setAuthStatus("Secure sign-in could not be initialized. Contact the site owner.", false);
+      return;
+    }
+    if (!supabase) {
+      setAuthStatus("Secure sign-in is not configured yet. Your workout data is unavailable until setup is complete.", false);
+      return;
+    }
+
+    function getRedirectUrl() {
+      const redirect = new URL(window.location.href);
+      redirect.search = "";
+      redirect.hash = "";
+      return redirect.toString();
+    }
+
+    providerButtons.forEach((button) => {
+      button.disabled = false;
+      button.addEventListener("click", async () => {
+        const provider = button.dataset.authProvider;
+        const label = button.textContent.replace("Continue with ", "").replace("↗", "").trim();
+        button.disabled = true;
+        setAuthStatus(`Opening secure ${label} sign-in…`, false);
+        const options = { redirectTo: getRedirectUrl() };
+        if (provider === "azure") options.scopes = "email";
+        try {
+          const { error } = await supabase.auth.signInWithOAuth({ provider, options });
+          if (error) throw error;
+        } catch (error) {
+          console.error(`${label} sign-in failed.`, error);
+          button.disabled = false;
+          setAuthStatus(`${label} sign-in could not start. The site owner may need to enable this provider.`, false);
+        }
+      });
+    });
+
+    emailButton.disabled = false;
+    document.getElementById("email-signin-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      emailButton.disabled = true;
+      setAuthStatus("Sending your one-time sign-in link…", false);
+      try {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: getRedirectUrl() }
+        });
+        if (error) throw error;
+        setAuthStatus("Check your inbox for a one-time sign-in link. It will return you to this app.", false);
+      } catch (error) {
+        console.error("Email sign-in link could not be sent.", error);
+        setAuthStatus("The email link could not be sent. Check the address or contact the site owner.", false);
+      } finally {
+        emailButton.disabled = false;
+      }
+    });
+
+    document.getElementById("auth-retry").addEventListener("click", async () => {
+      if (currentSession) {
+        await applySession(currentSession);
+        return;
+      }
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        await applySession(data.session);
+      } catch (error) {
+        console.error("Could not refresh the sign-in session.", error);
+        setAuthStatus("Could not check your sign-in. Please try again.", true);
+      }
+    });
+
+    document.getElementById("auth-signout").addEventListener("click", async () => {
+      const button = document.getElementById("auth-signout");
+      button.disabled = true;
+      try {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not sign out from the sign-in gate.", error);
+        button.disabled = false;
+        setAuthStatus("Sign-out failed. Please try again.", true);
+      }
+    });
+
+    document.getElementById("sign-out").addEventListener("click", async () => {
+      const signOutButton = document.getElementById("sign-out");
+      if (activeWorkout && !window.confirm("You have an unfinished workout. Sign out and discard its unsubmitted set checks?")) return;
+      signOutButton.disabled = true;
+      const saved = await flushPendingSave();
+      if (!saved && !window.confirm("Some changes may not have synced. Sign out anyway and leave them unsaved?")) {
+        signOutButton.disabled = false;
+        return;
+      }
+      try {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not sign out.", error);
+        signOutButton.disabled = false;
+        showToast("Sign-out failed. Please try again.");
+      }
+    });
+
+    document.getElementById("retry-sync").addEventListener("click", async () => {
+      const retryButton = document.getElementById("retry-sync");
+      retryButton.disabled = true;
+      const saved = await saveState(true);
+      retryButton.disabled = false;
+      if (saved) showToast("Your progress is synced.");
+    });
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") return;
+      window.setTimeout(() => {
+        void applySession(session).catch((error) => {
+          console.error("Could not update the signed-in account.", error);
+          setAuthStatus("Could not open your account data. Please try again.", true);
+        });
+      }, 0);
+    });
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      await applySession(data.session);
+    } catch (error) {
+      console.error("Could not check the sign-in session.", error);
+      setAuthStatus("Could not check your sign-in. Please try again.", true);
     }
   }
 
@@ -196,6 +473,9 @@
     const today = new Date();
     document.getElementById("today-label").textContent = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(today);
     document.getElementById("week-number").textContent = "WEEK 01";
+    const email = currentUser && currentUser.email ? currentUser.email : "Your account";
+    document.getElementById("account-email").textContent = email;
+    document.getElementById("account-avatar").textContent = email.charAt(0).toUpperCase();
   }
 
   function renderDashboard() {
@@ -297,21 +577,93 @@
       <article class="card tracking-stat"><p class="eyebrow">THIS WEEK</p><strong>${Math.min(weekCount, state.target)}<small class="stat-unit"> / ${state.target}</small></strong><span>${weekCount >= state.target ? "your weekly goal is met" : "sessions toward your goal"}</span></article>`;
     const historyList = document.getElementById("history-list");
     document.getElementById("history-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+    document.getElementById("clear-history").hidden = count === 0;
+    const historyToggle = document.getElementById("toggle-history");
+    historyToggle.hidden = count <= 12;
+    historyToggle.textContent = historyExpanded ? "Show recent" : `Show all (${count})`;
     if (count === 0) {
       historyList.innerHTML = `<div class="empty-state"><span aria-hidden="true">✳</span><strong>Your story starts here.</strong><p>Finish your first workout and it will appear here.</p></div>`;
     } else {
-      historyList.innerHTML = [...state.workouts].reverse().slice(0, 12).map((workout) => {
+      const entries = state.workouts.map((workout, index) => ({ workout, index })).reverse();
+      historyList.innerHTML = (historyExpanded ? entries : entries.slice(0, 12)).map(({ workout, index }) => {
         const doneSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
         const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
         const full = totalSets > 0 && doneSets === totalSets;
-        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>Session ${workout.session} · ${CARDIO[workout.session].name}</strong><small>${formatDate(workout.date, { weekday: "short", month: "short", day: "numeric" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span></div>`;
+        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>Session ${workout.session} · ${CARDIO[workout.session].name}</strong><small>${formatDate(workout.date, { weekday: "short", month: "short", day: "numeric" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
       }).join("");
     }
+    renderProgressChart();
+    renderProgressCalendar();
     const goalName = state.goal === "custom" && state.customGoal ? state.customGoal : PREFERENCE_GOALS[state.goal];
     document.getElementById("goals-summary").textContent = goalName ? `Your focus: ${goalName}. Keep the routine gentle and consistent.` : "Set a personal goal to keep your plan focused on what matters to you.";
     document.getElementById("suggestions-list").innerHTML = getProgressionSuggestions().map((name) =>
       `<div class="suggestion"><strong>${esc(name)} · ready to consider</strong>You've met the controlled 3 × 10 + 2 reps-in-reserve guideline in two sessions. If it feels comfortable, ask an instructor and try just the smallest available increment.</div>`
     ).join("");
+  }
+
+  function getWeeklySessionCounts() {
+    const now = new Date();
+    const currentMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    currentMonday.setHours(0, 0, 0, 0);
+    return Array.from({ length: 8 }, (_, index) => {
+      const start = new Date(currentMonday);
+      start.setDate(currentMonday.getDate() - (7 * (7 - index)));
+      const end = new Date(start);
+      end.setDate(start.getDate() + 7);
+      const count = state.workouts.filter((workout) => {
+        const date = new Date(workout.date);
+        return date >= start && date < end;
+      }).length;
+      return { start, count };
+    });
+  }
+
+  function renderProgressChart() {
+    const chart = document.getElementById("progress-chart");
+    const weeks = getWeeklySessionCounts();
+    const maxCount = Math.max(state.target, ...weeks.map((week) => week.count), 1);
+    const goalPosition = Math.min(100, state.target / maxCount * 100);
+    const bars = weeks.map(({ start, count }) => {
+      const height = count === 0 ? 0 : Math.max(4, count / maxCount * 100);
+      const label = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(start);
+      return `<div class="chart-column" title="${label}: ${count} ${count === 1 ? "session" : "sessions"}"><span class="chart-value">${count || ""}</span><div class="chart-bar-track"><span class="chart-bar" style="--bar-height:${height}%"></span></div><span class="chart-week-label">${esc(label)}</span></div>`;
+    }).join("");
+    chart.innerHTML = `<div class="chart-goal-legend"><span class="chart-goal-key"></span>${state.target} session weekly target</div><div class="chart-plot" role="img" aria-label="Workout sessions per week over the last eight weeks. The dashed line marks your ${state.target} session goal." style="--goal-position:${goalPosition}%"><div class="chart-gridline chart-gridline-top"></div><div class="chart-gridline chart-gridline-middle"></div><div class="chart-goal-line"><span>GOAL</span></div><div class="chart-columns">${bars}</div><div class="chart-axis-labels"><span>${maxCount}</span><span>${Math.round(maxCount / 2)}</span><span>0</span></div></div>`;
+    const plotHeight = chart.querySelector(".chart-columns").clientHeight;
+    chart.querySelector(".chart-goal-line").style.setProperty("--goal-offset", `${Math.round(plotHeight * goalPosition / 100)}px`);
+  }
+
+  function renderProgressCalendar() {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const monthStart = new Date(year, month, 1);
+    const dayCount = new Date(year, month + 1, 0).getDate();
+    const counts = new Map();
+    state.workouts.forEach((workout) => {
+      const key = toDateKey(new Date(workout.date));
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    document.getElementById("calendar-month-label").textContent = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(monthStart);
+    const headings = CALENDAR_DAY_NAMES.map((day) => `<span class="calendar-weekday" aria-hidden="true">${day}</span>`).join("");
+    const blankDays = Array.from({ length: monthStart.getDay() }, () => `<span class="calendar-empty" aria-hidden="true"></span>`).join("");
+    const todayKey = toDateKey(new Date());
+    const days = Array.from({ length: dayCount }, (_, index) => {
+      const day = index + 1;
+      const date = new Date(year, month, day);
+      const key = toDateKey(date);
+      const workouts = counts.get(key) || 0;
+      const selected = key === selectedCalendarDate;
+      const label = `${new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(date)}${workouts ? `, ${workouts} ${workouts === 1 ? "workout" : "workouts"}` : ", no workouts"}`;
+      return `<button class="calendar-day${workouts ? " has-workout" : ""}${selected ? " selected" : ""}${key === todayKey ? " today" : ""}" data-calendar-date="${key}" aria-label="${esc(label)}" aria-pressed="${selected}"><span>${day}</span>${workouts ? `<i aria-hidden="true">${workouts}</i>` : ""}</button>`;
+    }).join("");
+    document.getElementById("progress-calendar").innerHTML = headings + blankDays + days;
+    const selectedDate = new Date(`${selectedCalendarDate}T12:00:00`);
+    const selectedWorkouts = state.workouts.filter((workout) => toDateKey(new Date(workout.date)) === selectedCalendarDate);
+    const detail = document.getElementById("calendar-day-detail");
+    const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(selectedDate);
+    detail.innerHTML = selectedWorkouts.length
+      ? `<strong>${esc(dateLabel)}</strong><span>${selectedWorkouts.length} ${selectedWorkouts.length === 1 ? "session" : "sessions"} completed</span>`
+      : `<strong>${esc(dateLabel)}</strong><span>No workouts logged</span>`;
   }
 
   function getProgressionSuggestions() {
@@ -662,7 +1014,7 @@
     renderWorkout();
   }
 
-  function persistWorkout() {
+  async function persistWorkout() {
     if (!activeWorkout) return;
     const exercises = activeWorkout.exercises.map((exercise) => ({
       name: exercise.name,
@@ -678,11 +1030,13 @@
     const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
     state.workouts.push({ date: new Date().toISOString(), session: activeWorkout.session, minutes, exercises, completedSets: doneSets });
     state.workouts = state.workouts.slice(-200);
-    saveState();
     activeWorkout = null;
     renderAll();
     showView("dashboard");
-    showToast(doneSets === totalSets ? "Session saved. You did it — take a moment to feel proud." : "Session saved. Every bit of movement counts.");
+    const saved = await saveState(true);
+    showToast(saved
+      ? doneSets === totalSets ? "Session saved. You did it — take a moment to feel proud." : "Session saved. Every bit of movement counts."
+      : "This session is not synced yet. Keep this page open and retry from your account menu.");
   }
 
   function startTimer(seconds) {
@@ -738,9 +1092,91 @@
     document.getElementById("settings-dialog").showModal();
   }
 
+  function downloadProgress() {
+    const file = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), progress: state }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `form-progress-${toDateKey(new Date())}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function deleteAllAccountData() {
+    if (!currentUser || !supabase) return;
+    if (!window.confirm("Delete all saved workout history, goals, and exercise choices from your account? This cannot be undone. Your sign-in account will remain active.")) return;
+    await flushPendingSave();
+    try {
+      const { error } = await supabase.from("user_progress").delete().eq("user_id", currentUser.id);
+      if (error) throw error;
+    } catch (error) {
+      console.error("Could not delete this account's progress.", error);
+      showToast("Your account data could not be deleted. Please try again.");
+      return;
+    }
+    state = createDefaultState();
+    activeWorkout = null;
+    selectedPlanDay = SCHEDULE_3[0];
+    renderAll();
+    setSyncStatus("All saved progress was deleted from your account.", false);
+    document.getElementById("account-menu").open = false;
+    showToast("All saved progress was deleted.");
+  }
+
+  function removeWorkout(index) {
+    const workout = state.workouts[index];
+    if (!workout) return;
+    const date = formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" });
+    if (!window.confirm(`Delete the Session ${workout.session} workout from ${date}? This cannot be undone.`)) return;
+    state.workouts.splice(index, 1);
+    renderAll();
+    void saveState(true).then((saved) => showToast(saved ? "Workout removed from your history." : "Workout removed here, but the change could not sync."));
+  }
+
+  function clearWorkoutHistory() {
+    if (!state.workouts.length) return;
+    if (!window.confirm("Delete all workout sessions from your history? Your goals and exercise choices will stay saved.")) return;
+    state.workouts = [];
+    historyExpanded = false;
+    renderAll();
+    void saveState(true).then((saved) => showToast(saved ? "Workout history cleared." : "History cleared here, but the change could not sync."));
+  }
+
   document.addEventListener("click", (event) => {
     const target = event.target.closest("button");
     if (!target) return;
+    if (target.dataset.calendarNav) {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + Number(target.dataset.calendarNav), 1);
+      selectedCalendarDate = toDateKey(calendarMonth);
+      renderProgressCalendar();
+      return;
+    }
+    if (target.dataset.calendarDate) {
+      selectedCalendarDate = target.dataset.calendarDate;
+      renderProgressCalendar();
+      return;
+    }
+    if (target.dataset.deleteWorkout !== undefined) {
+      removeWorkout(Number(target.dataset.deleteWorkout));
+      return;
+    }
+    if (target.id === "clear-history") {
+      clearWorkoutHistory();
+      return;
+    }
+    if (target.id === "toggle-history") {
+      historyExpanded = !historyExpanded;
+      renderTracking();
+      return;
+    }
+    if (target.id === "clear-account-data") {
+      void deleteAllAccountData();
+      return;
+    }
+    if (target.id === "export-progress") {
+      downloadProgress();
+      return;
+    }
     if (target.dataset.view) {
       showView(target.dataset.view);
       return;
@@ -894,5 +1330,6 @@
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
-  renderAll();
+  setAuthenticated(false);
+  void initializeAuthentication();
 })();
