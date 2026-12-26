@@ -11,6 +11,7 @@
   --orange: #d5835e;
   --orange-soft: #f8ece5;
   --yellow: #f0c77c;
+  --sidebar: #f0f0e9;
   --shadow: 0 12px 35px rgb(34 57 43 / 5%);
   font-family: "Segoe UI", sans-serif;
 }
@@ -32,6 +33,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-card .eyebrow { margin-bottom: 10px; }
 .auth-card h1 { margin-bottom: 12px; font-size: clamp(39px, 8vw, 52px); }
 .auth-copy { max-width: 345px; margin-bottom: 17px; color: #788379; font-size: 11px; line-height: 1.65; }
+.auth-guest-note { width: 100%; margin: 10px 0 0; color: #788379; font-size: 9px; line-height: 1.55; }
 .auth-status { min-height: 20px; margin-bottom: 11px; color: #617164; font-size: 10px; line-height: 1.5; }
 .auth-provider-buttons { display: grid; width: 100%; gap: 8px; }
 .auth-signin-button { width: 100%; min-height: 41px; font-size: 10px; }
@@ -45,7 +47,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-footnote { max-width: 350px; margin: 18px 0 0; color: #949b91; font-size: 8px; line-height: 1.6; }
 .auth-card [hidden] { display: none !important; }
 
-.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 5; width: 238px; display: flex; flex-direction: column; padding: 31px 20px 20px; background: #f0f0e9; border-right: 1px solid #e8e9df; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 5; width: 238px; display: flex; flex-direction: column; padding: 31px 20px 20px; background: var(--sidebar); border-right: 1px solid #e8e9df; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 13px; border: 0; background: transparent; color: var(--ink); text-align: left; text-decoration: none; font-size: clamp(17px, 1.8vw, 22px); font-weight: 700; letter-spacing: -.6px; white-space: nowrap; }
 .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 12px 12px 12px 4px; background: var(--green); color: #fff; font-family: "DM Serif Display", Georgia, serif; font-size: 24px; font-weight: 400; }
 .side-label, .eyebrow { color: #8a9287; font-size: 9px; font-weight: 700; letter-spacing: 1.65px; }
@@ -781,9 +783,13 @@ h1 em { color: var(--orange); font-weight: 400; }
 .release-entry-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .release-entry-heading strong { color: var(--green); font-size: 11px; }
 .release-entry-heading time { color: #92998f; font-size: 8px; font-variant-numeric: tabular-nums; }
+.release-timezone-note { margin: -8px 0 16px; color: #748174; font-size: 8px; line-height: 1.5; }
 .release-entry h3 { margin: 8px 0 6px; font-family: "DM Serif Display", Georgia, serif; font-size: 17px; font-weight: 400; }
 .release-entry ul { display: grid; gap: 5px; margin: 0; padding-left: 16px; color: #707c71; font-size: 9px; line-height: 1.5; }
 .release-notes-dialog { width: min(590px, calc(100vw - 32px)); }
+.feedback-guest-note { max-width: 700px; padding: 24px; }
+.feedback-guest-note h2 { margin-bottom: 9px; font-family: "DM Serif Display", Georgia, serif; font-size: 25px; font-weight: 400; }
+.feedback-guest-note p { max-width: 590px; margin: 0; color: #778277; font-size: 10px; line-height: 1.65; }
 .demo-boxer-step { transform-origin: 123px 100px; animation-name: demo-boxer-step; }
 .demo-boxer-jab { transform-origin: 133px 73px; animation-name: demo-boxer-jab; }
 .demo-boxer-cross { transform-origin: 132px 74px; animation-name: demo-boxer-cross; }
@@ -813,3 +819,177 @@ h1 em { color: var(--orange); font-weight: 400; }
   .feedback-board-actions { align-items: stretch; }
   .feedback-board-actions select { min-width: 0; flex: 1; }
 }
+
+:root[data-theme="forest"] {
+  --green: #315d3b;
+  --green-soft: #e5eee3;
+  --orange: #c97753;
+  --orange-soft: #f6e8df;
+}
+:root[data-theme="ocean"] {
+  --paper: #eef5f7;
+  --white: #fbfefe;
+  --ink: #183b48;
+  --body: #3e5861;
+  --muted: #788d94;
+  --line: #dbe7e9;
+  --green: #236579;
+  --green-soft: #e0eff2;
+  --orange: #c77155;
+  --orange-soft: #f6e7e1;
+  --sidebar: #e7f0f2;
+}
+:root[data-theme="lavender"] {
+  --paper: #f4f1f8;
+  --white: #fffefe;
+  --ink: #382d4b;
+  --body: #574e65;
+  --muted: #8d8498;
+  --line: #e5deed;
+  --green: #715698;
+  --green-soft: #eee8f5;
+  --orange: #ba705e;
+  --orange-soft: #f5e9e5;
+  --sidebar: #ece7f2;
+}
+:root[data-theme="rose"] {
+  --paper: #f8f1f2;
+  --white: #fffdfd;
+  --ink: #4a3039;
+  --body: #634c54;
+  --muted: #96848a;
+  --line: #ecdee2;
+  --green: #9a5266;
+  --green-soft: #f4e7eb;
+  --orange: #ba6a4e;
+  --orange-soft: #f6e8e1;
+  --sidebar: #f1e7ea;
+}
+:root[data-theme="sunset"] {
+  --paper: #f9f2ea;
+  --white: #fffefa;
+  --ink: #493627;
+  --body: #665340;
+  --muted: #948273;
+  --line: #eadfd1;
+  --green: #8b5a31;
+  --green-soft: #f3eadc;
+  --orange: #bd6347;
+  --orange-soft: #f6e7df;
+  --sidebar: #f1e7d9;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #171d1b;
+  --white: #222b27;
+  --ink: #e7eee8;
+  --body: #c3cec6;
+  --muted: #9eaca2;
+  --line: #39443e;
+  --green: #86b390;
+  --green-soft: #293a30;
+  --orange: #e3a07e;
+  --orange-soft: #3b2d26;
+  --sidebar: #202824;
+  --shadow: 0 12px 35px rgb(0 0 0 / 18%);
+}
+html[data-theme="dark"] body { background: var(--paper); color: var(--ink); }
+html[data-theme="dark"] .auth-gate { background: radial-gradient(circle at 50% 25%, #2c3028 0, var(--paper) 58%); }
+html[data-theme="dark"] .sidebar { border-color: var(--line); }
+html[data-theme="dark"] .topbar, html[data-theme="dark"] .profile-button { border-color: var(--line); }
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .account-menu-panel,
+html[data-theme="dark"] .account-summary,
+html[data-theme="dark"] .version-trigger,
+html[data-theme="dark"] .app-dialog,
+html[data-theme="dark"] .release-entry,
+html[data-theme="dark"] .target-switch button,
+html[data-theme="dark"] .location-switch,
+html[data-theme="dark"] .library-search,
+html[data-theme="dark"] .library-toolbar,
+html[data-theme="dark"] .picker-option,
+html[data-theme="dark"] .completion-stats,
+html[data-theme="dark"] .calendar-nav-button {
+  border-color: var(--line);
+  background-color: var(--white);
+  color: var(--body);
+}
+html[data-theme="dark"] .account-menu-panel { box-shadow: 0 12px 30px rgb(0 0 0 / 35%); }
+html[data-theme="dark"] .side-note,
+html[data-theme="dark"] .nav-link:hover,
+html[data-theme="dark"] .nav-link.active,
+html[data-theme="dark"] .location-switch button.selected,
+html[data-theme="dark"] .library-filters button:hover,
+html[data-theme="dark"] .library-filters button.selected,
+html[data-theme="dark"] .button-added,
+html[data-theme="dark"] .training-style-switch button.selected,
+html[data-theme="dark"] .picker-option.selected,
+html[data-theme="dark"] .history-symbol {
+  border-color: var(--line);
+  background: var(--green-soft);
+  color: var(--ink);
+}
+html[data-theme="dark"] .mobility-panel,
+html[data-theme="dark"] .timer-card,
+html[data-theme="dark"] .session-safety,
+html[data-theme="dark"] .profile-safety-note:not([hidden]),
+html[data-theme="dark"] .breath-tip {
+  border-color: var(--line);
+  background: var(--orange-soft);
+  color: var(--body);
+}
+html[data-theme="dark"] .email-signin-row input,
+html[data-theme="dark"] .app-dialog input,
+html[data-theme="dark"] .app-dialog select,
+html[data-theme="dark"] .set-row input,
+html[data-theme="dark"] .timer-card select,
+html[data-theme="dark"] .video-level-control select,
+html[data-theme="dark"] .feedback-form input,
+html[data-theme="dark"] .feedback-form select,
+html[data-theme="dark"] .feedback-form textarea,
+html[data-theme="dark"] .feedback-board-actions select,
+html[data-theme="dark"] .feedback-review select,
+html[data-theme="dark"] .feedback-review textarea {
+  border-color: var(--line);
+  background: #19211d;
+  color: var(--ink);
+}
+html[data-theme="dark"] :is(.app-shell, .app-dialog) :where(p, label, small, time, .welcome-copy, .today-label, .account-name, .account-email, .account-sync-status, .side-label, .eyebrow, .profile-copy small, .release-entry ul, .feedback-body, .feedback-item .feedback-meta) { color: var(--body); }
+html[data-theme="dark"] .app-shell :where(h2, h3, .brand, .profile-copy strong, .side-note p, .picker-option-copy strong) { color: var(--ink); }
+html[data-theme="dark"] .app-shell .eyebrow { color: var(--muted); }
+html[data-theme="dark"] .auth-copy,
+html[data-theme="dark"] .auth-status,
+html[data-theme="dark"] .email-signin-form > label { color: var(--body); }
+html[data-theme="dark"] .auth-footnote,
+html[data-theme="dark"] .auth-guest-note,
+html[data-theme="dark"] .feedback-guest-note p,
+html[data-theme="dark"] .release-timezone-note,
+html[data-theme="dark"] .account-email,
+html[data-theme="dark"] .field-label span { color: var(--muted); }
+html[data-theme="dark"] .button-dark { border-color: var(--green); background: var(--green); color: #172019; }
+html[data-theme="dark"] .button-outline,
+html[data-theme="dark"] .account-action,
+html[data-theme="dark"] .nav-link,
+html[data-theme="dark"] .schedule-row,
+html[data-theme="dark"] .text-button { color: var(--body); }
+html[data-theme="dark"] .button-outline { border-color: var(--line); }
+html[data-theme="dark"] .auth-provider-buttons .auth-signin-button:disabled,
+html[data-theme="dark"] .email-signin-row .button:disabled {
+  border-color: var(--line);
+  background: #303a34;
+  color: #9eaca2;
+}
+html[data-theme="dark"] .button-dark:hover { background: #9ac5a1; }
+html[data-theme="dark"] .brand-mark,
+html[data-theme="dark"] .avatar { color: #172019; }
+html[data-theme="dark"] .account-avatar { background: var(--green-soft); }
+html[data-theme="dark"] .account-action:hover { background: var(--green-soft); }
+html[data-theme="dark"] .set-row,
+html[data-theme="dark"] .feedback-review,
+html[data-theme="dark"] .feedback-review { border-color: var(--line); }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #9eaca2; }
+html[data-theme="dark"] .demo-caption,
+html[data-theme="dark"] .demo-guide-kicker,
+html[data-theme="dark"] .demo-guide-return { fill: var(--muted); color: var(--muted); }
+html[data-theme="dark"] .demo-guide-action { fill: var(--ink); }

@@ -1,0 +1,1 @@
+Use the repository guidance in `AGENTS.md`. For exercise content, database/security changes, or releases, load the matching skill in `.github/skills/`. Keep changes beginner-first, preserve RLS as the authorization boundary, route timestamps through the timezone utilities, and run `npm run check` plus `npm test`.

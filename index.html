@@ -24,7 +24,9 @@
         <div class="auth-provider-buttons">
           <button class="button button-dark auth-signin-button" data-auth-provider="google" disabled>Continue with Google <span aria-hidden="true">↗</span></button>
           <button class="button button-outline auth-signin-button" data-auth-provider="github" disabled>Continue with GitHub <span aria-hidden="true">↗</span></button>
+          <button class="button button-outline auth-signin-button" id="guest-signin" disabled>Continue as guest — no email required <span aria-hidden="true">↗</span></button>
         </div>
+        <p class="auth-guest-note">Guest progress is private, but tied to this browser session. Signing out or clearing browser data means you cannot recover it.</p>
         <form class="email-signin-form" id="email-signin-form">
           <label for="auth-email">Or get a one-time email sign-in link</label>
           <div class="email-signin-row">
@@ -34,7 +36,7 @@
         </form>
         <button class="text-button auth-retry-button" id="auth-retry" hidden>Try again</button>
         <button class="text-button auth-retry-button" id="auth-signout" hidden>Sign out</button>
-        <p class="auth-footnote">On a shared device, sign out when you finish. Only your signed-in account can access its saved progress.</p>
+        <p class="auth-footnote">On a shared device, sign out when you finish. Signed-in accounts keep progress private to that account; guest access cannot be recovered after sign-out or browser data is cleared.</p>
       </article>
     </section>
 
@@ -71,8 +73,8 @@
           <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
           <div class="topbar-right">
             <span class="today-label" id="today-label"></span>
-            <button class="version-trigger" id="show-release-notes-visible" type="button" aria-label="View version history for current version v1.7">
-              <span class="version-trigger-number" id="app-version-visible">v1.7</span>
+            <button class="version-trigger" id="show-release-notes-visible" type="button" aria-label="View version history for current version v1.8">
+              <span class="version-trigger-number" id="app-version-visible">v1.8</span>
               <span class="version-trigger-label">Version history</span>
             </button>
             <span class="streak-pill"><span aria-hidden="true">✳</span> Steady is strong</span>
@@ -86,7 +88,7 @@
                 <button class="account-action" id="export-progress">Download my data</button>
                 <button class="account-action" id="retry-sync" hidden>Retry sync</button>
                 <button class="account-action" id="clear-account-data">Delete all my data</button>
-                <button class="account-action" id="show-release-notes">About &amp; updates <span id="app-version-menu">v1.7</span></button>
+                <button class="account-action" id="show-release-notes">About &amp; updates <span id="app-version-menu">v1.8</span></button>
                 <button class="account-action account-signout" id="sign-out">Sign out</button>
               </div>
             </details>
@@ -253,6 +255,10 @@
             <h1 id="feedback-page-title">Make this app<br><em>better together.</em></h1>
             <p class="welcome-copy">Share an idea, report a problem, or tell us what would make your routine easier. The app owner reviews submissions and posts progress updates here.</p>
           </div>
+          <div class="card feedback-guest-note" id="feedback-guest-note" role="note" hidden>
+            <h2>Feedback is for full accounts.</h2>
+            <p>Guest mode keeps your workouts private and email-free. To share or review community feedback, sign out and choose Google, GitHub, or email. Export your guest data first; it does not transfer automatically.</p>
+          </div>
           <div class="feedback-layout">
             <form class="card feedback-form" id="feedback-form">
               <p class="eyebrow">YOUR FEEDBACK</p>
@@ -376,9 +382,10 @@
     <dialog id="release-notes-dialog" class="app-dialog release-notes-dialog" aria-labelledby="release-notes-title">
       <form method="dialog">
         <button class="dialog-close" aria-label="Close version history">×</button>
-        <p class="eyebrow">EXERCISE APP <span id="app-version-dialog">v1.7</span></p>
+        <p class="eyebrow">EXERCISE APP <span id="app-version-dialog">v1.8</span></p>
         <h2 id="release-notes-title">Features &amp; improvements.</h2>
-        <p class="dialog-intro">A record of each version and its changes. Timestamps use UTC and mark recorded code milestones, not necessarily deployment times. Minor releases use decimal increments; major releases advance the integer.</p>
+        <p class="dialog-intro">A record of each version and its changes. Times are displayed in your browser’s local timezone; milestone timestamps remain stored in UTC and do not necessarily mark deployment times. Minor releases use decimal increments; major releases advance the integer.</p>
+        <p class="release-timezone-note" id="release-timezone-note">Times are shown in your browser’s local timezone.</p>
         <div class="release-history" id="release-history"></div>
         <button class="button button-dark dialog-submit" value="close">Done <span aria-hidden="true">✓</span></button>
       </form>
@@ -389,7 +396,9 @@
         <button class="dialog-close" aria-label="Close settings">×</button>
         <p class="eyebrow">YOUR PLAN, YOUR WAY</p>
         <h2 id="settings-title">Make it yours.</h2>
-        <p class="dialog-intro">Set your goals and optional profile details. Change training location on the Weekly Plan page. Profile information stays in your private account progress record.</p>
+        <p class="dialog-intro">Set your goals, appearance, and optional profile details. Change training location on the Weekly Plan page. Theme choice is saved on this device; profile information stays in your private account progress record.</p>
+        <label class="field-label" for="app-theme">App theme</label>
+        <select id="app-theme" name="theme"></select>
         <label class="field-label" for="profile-display-name">Name to show <span>(optional)</span></label>
         <input id="profile-display-name" name="displayName" maxlength="80" autocomplete="name" placeholder="Uses your sign-in name if available">
         <label class="field-label" for="goal-select">What would you like to focus on?</label>
