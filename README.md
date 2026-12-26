@@ -1,12 +1,30 @@
 # Exercise App — beginner workout companion
 
-A calm, responsive beginner workout planner for gym and home training. Choose a three- or four-day week, follow the original five-machine gym routine or a bodyweight home routine, then add optional movements that match the equipment you have, including dumbbells, kettlebells, a stable bench, and treadmill walks. Animated posture demonstrations, setup/form cues, set logging, a rest timer, account-synced workout history, an interactive calendar, and cautious gym-machine progression guidance are included. Exercise pages offer clearly labeled YouTube search links; the app does not endorse individual videos.
+A calm, responsive beginner workout planner for gym and home training. Choose a three- or four-day week and a distinct Strength, Bodyweight, or low-impact non-contact Boxercise plan. The exercise library separates Machines, Free weights, Bodyweight, and Boxercise, with guided demos, setup/form cues, set logging, a rest timer, account-synced workout history, an interactive calendar, and cautious progression guidance. Exercise video searches can be selected for Beginner, Intermediate, or Experienced levels; results are not verified or app-approved. A featured Dr. Josh, PT bodyweight video guide is also included. Signed-in members can share feedback for the app owner to review.
 
 ## Live app
 
 [Open Exercise App](https://hassank2468.github.io/exercise-gym/)
 
 The app branch deploys automatically through GitHub Actions. The app stays locked until its authentication backend is configured.
+
+## Version history
+
+The current version is always visible in the top bar and opens the complete version history when clicked; **About & updates** remains in the account menu. History is maintained in `app.js` alongside `APP_VERSION`. Preserve older entries and add a release entry with a UTC `recordedAt` timestamp whenever the version changes. Timestamps record code milestones, not necessarily deployment times. Minor releases increment the decimal (`1.7` → `1.8`); major releases increment the integer (`1.9` → `2.0`).
+
+## Shared feedback board
+
+Apply `supabase/migrations/20261226201837_feedback_board.sql` in the Supabase SQL Editor after the app's initial database setup. The board is readable by signed-in members, never displays member email addresses, and allows only the app owner to update statuses or post review notes. Feedback text is shared with all signed-in members; users are asked not to include contact, health, or other sensitive information.
+
+To enable owner review controls, find the owner's user ID in **Authentication → Users**, then run this in the SQL Editor with that ID:
+
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"feedback_admin": true}'::jsonb
+where id = 'OWNER_AUTH_USER_UUID';
+```
+
+The owner must sign out and back in to refresh the trusted app-metadata claim. Never use user-editable `user_metadata` for this permission.
 
 ## Private accounts and sign-in setup
 

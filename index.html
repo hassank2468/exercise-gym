@@ -50,6 +50,7 @@
           <button class="nav-link" data-view="plan"><span class="nav-icon" aria-hidden="true">▦</span> Weekly plan</button>
           <button class="nav-link" data-view="library"><span class="nav-icon" aria-hidden="true">⌕</span> Exercise library</button>
           <button class="nav-link" data-view="tracking"><span class="nav-icon" aria-hidden="true">↗</span> Progress</button>
+          <button class="nav-link" data-view="feedback"><span class="nav-icon" aria-hidden="true">✎</span> Feedback</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="side-note">
@@ -70,6 +71,10 @@
           <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
           <div class="topbar-right">
             <span class="today-label" id="today-label"></span>
+            <button class="version-trigger" id="show-release-notes-visible" type="button" aria-label="View version history for current version v1.7">
+              <span class="version-trigger-number" id="app-version-visible">v1.7</span>
+              <span class="version-trigger-label">Version history</span>
+            </button>
             <span class="streak-pill"><span aria-hidden="true">✳</span> Steady is strong</span>
             <details class="account-menu" id="account-menu">
               <summary class="account-summary" aria-label="Account and privacy controls">
@@ -81,6 +86,7 @@
                 <button class="account-action" id="export-progress">Download my data</button>
                 <button class="account-action" id="retry-sync" hidden>Retry sync</button>
                 <button class="account-action" id="clear-account-data">Delete all my data</button>
+                <button class="account-action" id="show-release-notes">About &amp; updates <span id="app-version-menu">v1.7</span></button>
                 <button class="account-action account-signout" id="sign-out">Sign out</button>
               </div>
             </details>
@@ -92,7 +98,7 @@
             <div>
               <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR JOURNEY, YOUR PACE</p>
               <h1 id="welcome-title">A little stronger,<br><em>every time.</em></h1>
-              <p class="welcome-copy">A simple plan for finding your rhythm in the gym. No rush, no pressure — just you, showing up.</p>
+              <p class="welcome-copy">Find your rhythm with gym strength, home workouts, bodyweight training, or gentle Boxercise. No rush, no pressure — just you, showing up.</p>
             </div>
             <div class="week-stamp" aria-label="Your current week">
               <span>YOUR FIRST</span><strong id="week-number">WEEK</strong><span>STARTS HERE</span>
@@ -179,10 +185,16 @@
                 <button data-target="3" class="selected">3 days <small>Recommended start</small></button>
                 <button data-target="4">4 days <small>When you're comfortable</small></button>
               </div>
-              <div class="location-switch" role="group" aria-label="Training location">
+              <div class="location-switch" id="training-location-switch" role="group" aria-label="Training location">
                 <button data-training-location="gym" class="selected" aria-pressed="true">Gym</button>
                 <button data-training-location="home" aria-pressed="false">Home</button>
               </div>
+              <div class="training-style-switch" role="group" aria-label="Workout style">
+                <button class="selected" data-training-style="strength" aria-pressed="true"><strong>Strength</strong><small>Gym or home equipment</small></button>
+                <button data-training-style="bodyweight" aria-pressed="false"><strong>Bodyweight</strong><small>No equipment needed</small></button>
+                <button data-training-style="boxercise" aria-pressed="false"><strong>Boxercise</strong><small>Non-contact, low impact</small></button>
+              </div>
+              <p class="training-location-help" id="training-location-help" hidden>No equipment is needed for this style. Keep your space clear and choose a pace that feels comfortable.</p>
             </div>
           </div>
           <div class="plan-layout">
@@ -235,30 +247,97 @@
           <footer class="page-footer"><span>EXERCISE APP · BEGINNER WORKOUT COMPANION</span><span>Your progress is private to your account.</span></footer>
         </section>
 
+        <section class="view" id="feedback-view" aria-labelledby="feedback-page-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> HELP SHAPE WHAT COMES NEXT</p>
+            <h1 id="feedback-page-title">Make this app<br><em>better together.</em></h1>
+            <p class="welcome-copy">Share an idea, report a problem, or tell us what would make your routine easier. The app owner reviews submissions and posts progress updates here.</p>
+          </div>
+          <div class="feedback-layout">
+            <form class="card feedback-form" id="feedback-form">
+              <p class="eyebrow">YOUR FEEDBACK</p>
+              <h2>What would help you?</h2>
+              <label class="field-label" for="feedback-category">Feedback type</label>
+              <select id="feedback-category" name="category" required>
+                <option value="idea">New idea</option>
+                <option value="bug">Something isn't working</option>
+                <option value="improvement">Improve something</option>
+                <option value="other">Something else</option>
+              </select>
+              <label class="field-label" for="feedback-title">Short title <span>4–120 characters</span></label>
+              <input id="feedback-title" name="title" type="text" minlength="4" maxlength="120" required placeholder="e.g. Add a beginner bodyweight plan">
+              <label class="field-label" for="feedback-body">Tell us a little more <span>10–2,000 characters</span></label>
+              <textarea id="feedback-body" name="body" minlength="10" maxlength="2000" rows="6" required placeholder="What were you trying to do? What would make it easier or better?"></textarea>
+              <p class="feedback-privacy">Shared with all signed-in members and reviewed by the app owner. Your name and email aren't shown. Please don't include contact details, health information, or other sensitive information.</p>
+              <p class="feedback-submit-status" id="feedback-submit-status" role="status" aria-live="polite"></p>
+              <button class="button button-dark" type="submit">Share feedback <span aria-hidden="true">↗</span></button>
+            </form>
+            <section class="feedback-board" aria-labelledby="feedback-board-title">
+              <div class="card feedback-toolbar">
+                <div><p class="eyebrow">COMMUNITY BOARD</p><h2 id="feedback-board-title">Ideas &amp; updates</h2></div>
+                <div class="feedback-board-actions">
+                  <label class="visually-hidden" for="feedback-status-filter">Filter feedback by status</label>
+                  <select id="feedback-status-filter">
+                    <option value="all">All statuses</option>
+                    <option value="open">Open</option>
+                    <option value="under_review">Under review</option>
+                    <option value="planned">Planned</option>
+                    <option value="deployed">Deployed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <button class="button button-outline" id="refresh-feedback" type="button" aria-label="Refresh feedback board">Refresh</button>
+                </div>
+              </div>
+              <p class="feedback-status-message" id="feedback-status-message" role="status" aria-live="polite"></p>
+              <div class="feedback-list" id="feedback-list" aria-live="polite" aria-busy="false"></div>
+              <button class="button button-outline feedback-load-more" id="feedback-load-more" type="button" hidden>Load more feedback</button>
+            </section>
+          </div>
+          <footer class="page-footer"><span>EXERCISE APP · FEEDBACK</span><span>Every good improvement starts with a thought.</span></footer>
+        </section>
+
         <section class="view" id="library-view" aria-labelledby="library-title">
           <div class="page-heading library-heading">
             <p class="eyebrow"><span class="eyebrow-dot"></span> EXPLORE AT YOUR OWN PACE</p>
             <h1 id="library-title">More ways<br><em>to get moving.</em></h1>
-            <p class="welcome-copy">Browse movements that fit your selected training location, with clear start-and-move demos and optional YouTube search links.</p>
+            <p class="welcome-copy">Browse separate categories for Machines, Free weights, Bodyweight, and Boxercise. See clear movement demos, choose the matching plan, and find optional YouTube searches.</p>
           </div>
           <div class="library-toolbar card">
             <label class="library-search" for="library-search">
               <span aria-hidden="true">⌕</span>
               <input id="library-search" type="search" placeholder="Search equipment or a movement" autocomplete="off">
             </label>
+            <label class="video-level-control" for="video-level-filter">
+              <span>YouTube demo level</span>
+              <select id="video-level-filter">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="experienced">Experienced</option>
+              </select>
+            </label>
             <div class="library-filters" role="group" aria-label="Filter exercises by equipment">
               <button class="selected" data-library-filter="all" aria-pressed="true">All movements</button>
               <button data-library-filter="Machines" aria-pressed="false">Machines</button>
               <button data-library-filter="Free weights" aria-pressed="false">Free weights</button>
+              <button data-library-filter="Bodyweight" aria-pressed="false">Bodyweight</button>
+              <button data-library-filter="Boxercise" aria-pressed="false">Boxercise</button>
             </div>
           </div>
           <div class="library-status"><span id="library-result-count">14 movements</span><span id="selected-exercise-count">None added to your plan</span></div>
+          <article class="card library-video-guide" id="bodyweight-video-guide" data-search="dr josh pt 5 easy exercises strengthen 95 percent body no equipment bodyweight featured video" hidden>
+            <div>
+              <p class="eyebrow">FEATURED BODYWEIGHT VIDEO · DR. JOSH, PT</p>
+              <h2>5 Easy Exercises That Strengthen 95% of Your Body</h2>
+              <p>Five no-equipment exercises to explore at home. This is an optional video reference; follow the app's beginner pacing and stop if a movement causes pain.</p>
+            </div>
+            <a class="button button-outline" href="https://www.youtube.com/watch?v=W_at1A4zlMY" target="_blank" rel="noopener noreferrer">Watch on YouTube <span aria-hidden="true">↗</span></a>
+          </article>
           <div class="library-grid" id="library-grid"></div>
           <div class="library-empty card" id="library-empty" hidden><span aria-hidden="true">⌕</span><strong>No movements match that search.</strong><p>Try a different word or switch the equipment filter.</p></div>
           <div class="safety-strip library-safety">
             <span class="safety-icon" aria-hidden="true">!</span>
-            <p><strong>New to this equipment?</strong> Ask a qualified instructor to demonstrate unfamiliar movements. Start with a light, comfortable load; no extra weight is required to make progress.</p>
-            <span class="library-safety-note">YouTube links open search results, not app-approved videos. Check the instructor and technique before following along. Optional add-ons use 2 sets of 8.</span>
+            <p><strong>New to a movement?</strong> Ask a qualified instructor to demonstrate unfamiliar equipment. Start gently; no extra weight or contact is required to make progress.</p>
+            <span class="library-safety-note">Choose a YouTube demo level to add Beginner, Intermediate, or Experienced search terms; results are not verified or app-approved. The featured Dr. Josh, PT bodyweight video is a fixed source link. Check instruction and technique before following along. Optional add-ons use 2 sets of 8.</span>
           </div>
           <footer class="page-footer"><span>EXERCISE APP · BEGINNER WORKOUT COMPANION</span><span>Curiosity counts as progress.</span></footer>
         </section>
@@ -278,6 +357,7 @@
         <button data-view="plan"><span aria-hidden="true">▦</span>Plan</button>
         <button data-view="library"><span aria-hidden="true">⌕</span>Explore</button>
         <button data-view="tracking"><span aria-hidden="true">↗</span>Progress</button>
+        <button data-view="feedback"><span aria-hidden="true">✎</span>Feedback</button>
       </nav>
     </div>
 
@@ -290,6 +370,16 @@
         <div class="picker-summary"><span>OPTIONAL MOVEMENTS</span><strong id="picker-selected-count">0 selected</strong></div>
         <div id="exercise-picker-options" class="picker-options"></div>
         <p class="picker-footnote">Each optional movement adds 2 sets of 8. Keep elbows, knees, shoulders and hips comfortable and natural—never pull a joint into position or force a stretch. Ask an instructor to show unfamiliar equipment.</p>
+        <button class="button button-dark dialog-submit" value="close">Done <span aria-hidden="true">✓</span></button>
+      </form>
+    </dialog>
+    <dialog id="release-notes-dialog" class="app-dialog release-notes-dialog" aria-labelledby="release-notes-title">
+      <form method="dialog">
+        <button class="dialog-close" aria-label="Close version history">×</button>
+        <p class="eyebrow">EXERCISE APP <span id="app-version-dialog">v1.7</span></p>
+        <h2 id="release-notes-title">Features &amp; improvements.</h2>
+        <p class="dialog-intro">A record of each version and its changes. Timestamps use UTC and mark recorded code milestones, not necessarily deployment times. Minor releases use decimal increments; major releases advance the integer.</p>
+        <div class="release-history" id="release-history"></div>
         <button class="button button-dark dialog-submit" value="close">Done <span aria-hidden="true">✓</span></button>
       </form>
     </dialog>

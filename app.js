@@ -6,6 +6,17 @@ import { configurationError, supabase } from "./auth.js";
   const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
   const CALENDAR_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const APP_VERSION = "1.7";
+  const RELEASE_HISTORY = [
+    { version: "1.7", recordedAt: "2026-12-26T20:45:12Z", title: "Choose YouTube demo experience level", changes: ["Added Beginner, Intermediate, and Experienced selections for exercise video searches.", "Kept YouTube results clearly marked as unverified search results."] },
+    { version: "1.6", recordedAt: "2026-12-26T20:42:48Z", title: "Clearer machine and weight form cues", changes: ["Added wrist alignment and safe grip-position guidance for machine and free-weight exercises.", "Clarified that inner, centre, and outer grip changes are equipment-specific, not a universal progression."] },
+    { version: "1.5", recordedAt: "2026-12-26T20:40:02Z", title: "Version history at a glance", changes: ["Made the current version visible and clickable from the top bar.", "Added UTC timestamps to the complete version history."] },
+    { version: "1.4", recordedAt: "2026-12-26T20:38:41Z", title: "A featured bodyweight video guide", changes: ["Added a direct link to Dr. Josh, PT's five-exercise, no-equipment video in the Bodyweight library."] },
+    { version: "1.3", recordedAt: "2026-12-26T20:34:00Z", title: "More ways to train and share ideas", changes: ["Added dedicated bodyweight and low-impact, non-contact Boxercise plans.", "Separated Machines, Free weights, Bodyweight, and Boxercise in the exercise library.", "Added a shared signed-in feedback board with owner-only status changes and review updates.", "Added in-app version history and a release numbering guide."] },
+    { version: "1.2", recordedAt: "2026-12-26T20:13:07Z", title: "Home workouts and personal safety", changes: ["Added a home strength plan and optional free-weight exercises.", "Added exercise demonstration searches, account display names, and optional age, weight, and health settings.", "Expanded safety guidance and made training location selectable."] },
+    { version: "1.1", recordedAt: "2026-12-26T17:28:27Z", title: "Private accounts and progress", changes: ["Added sign-in and private, account-synced workout history.", "Added configured sign-in providers and safer account-data controls."] },
+    { version: "1.0", recordedAt: "2026-12-26T17:09:05Z", title: "Initial release", changes: ["Introduced a beginner gym routine, weekly schedule, animated exercise demos, set logging, rest timer, and progress tracking.", "Added beginner-first form cues, pacing guidance, and safety reminders."] }
+  ];
   const PREFERENCE_GOALS = {
     feel: "Feel more energetic",
     strength: "Build everyday strength",
@@ -50,6 +61,31 @@ import { configurationError, supabase } from "./auth.js";
     { name: "Wall push-up", category: "Bodyweight", machine: "Clear wall space", load: "Body weight", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "wall-pushup", cues: ["Stand facing a clear wall, feet steady and hands on the wall around chest height.", "Keep your body in a comfortable straight line and elbows angled gently down.", "Bend your elbows to bring your chest toward the wall; stop before your shoulders feel strained.", "Push away smoothly without locking your elbows or shrugging your shoulders."] , breath: "Breathe in as you move toward the wall; breathe out as you push away." },
     { name: "Glute bridge", category: "Bodyweight", machine: "Clear floor space or mat", load: "Body weight", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "glute-bridge", cues: ["Lie on a mat with knees bent, feet flat and arms relaxed by your sides.", "Keep your head and shoulders resting comfortably on the floor.", "Gently lift your hips only as high as comfortable; avoid arching your lower back.", "Lower slowly. Keep knees pointing in the same direction as your toes."] , breath: "Breathe out as you lift; breathe in as you lower." }
   ];
+  const BODYWEIGHT_CORE_EXERCISES = [
+    ...HOME_CORE_EXERCISES,
+    { name: "Bird dog", category: "Bodyweight", machine: "Clear floor space or mat", load: "Body weight", setCount: 2, repLabel: "8 each side", rest: "45–60 sec between sets", demo: "bird-dog", cues: ["Start on hands and knees on a comfortable surface; keep your hands under shoulders and knees under hips.", "Brace gently and reach one arm forward and the opposite leg back only as far as you can stay steady.", "Keep hips level and your back comfortable; do not lift the leg high or twist.", "Return slowly and alternate sides. Skip it if kneeling is uncomfortable."], breath: "Breathe out as you reach; breathe in as you return." },
+    { name: "Supported calf raise", category: "Bodyweight", machine: "Stable chair or counter for balance", load: "Body weight", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "calf-raise", cues: ["Stand behind a stable chair or counter and rest your fingertips on it for balance.", "Keep feet about hip-width apart and rise onto your toes only as high as comfortable.", "Pause briefly without leaning forward or locking your knees.", "Lower your heels slowly. Stop if your ankles or calves hurt."], breath: "Breathe out as you rise; breathe in as you lower." }
+  ];
+  const BODYWEIGHT_LIBRARY_EXERCISES = [
+    { id: "dead-bug", name: "Dead bug", category: "Bodyweight", machine: "Clear floor space or mat", load: "Body weight", setCount: 2, repLabel: "8 each side", rest: "45–60 sec between sets", demo: "dead-bug", cues: ["Lie on your back with knees bent and feet supported; keep your lower back comfortable.", "Move one heel away at a time, keeping the movement small and your trunk steady.", "Return to the start, then alternate sides; do not force your back flat.", "Make the movement smaller or stop if your back feels uncomfortable."], breath: "Breathe out as the leg moves away; breathe in as it returns." },
+    { id: "wall-hinge", name: "Wall-supported hip hinge", category: "Bodyweight", machine: "Clear floor space and wall", load: "Body weight", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "wall-hinge", cues: ["Stand with your back toward a wall, feet a short comfortable distance away.", "Keep knees soft and push your hips back to gently touch the wall.", "Keep your back long and stop if you feel strain; this is a small practice movement.", "Stand tall by bringing your hips forward without locking your knees."], breath: "Breathe in as your hips move back; breathe out as you stand." }
+  ];
+  const BOXERCISE_CORE_EXERCISES = [
+    { name: "Boxer stance & step", category: "Boxercise", machine: "Clear, non-slip floor space", load: "No equipment · non-contact", setCount: 2, repLabel: "8 steps each way", rest: "45–60 sec between sets", demo: "boxer-step", cues: ["Stand comfortably with feet apart and knees soft; keep your hands relaxed near chest height.", "Take a small step forward and back, then side to side; return to a steady stance each time.", "Keep both feet close to the floor. No bouncing, jumping, or fast pivots are needed.", "Stay in clear space and keep the pace easy enough to talk."], breath: "Breathe naturally and keep the steps relaxed." },
+    { name: "Alternating straight punches", category: "Boxercise", machine: "Clear, non-slip floor space", load: "No equipment · punch into open air only", setCount: 2, repLabel: "8 each arm", rest: "45–60 sec between sets", demo: "boxer-jab", cues: ["Keep feet steady, shoulders relaxed, and wrists straight.", "Reach one fist gently forward at chest height, then bring it back under control before switching arms.", "Stop each punch before your elbow straightens fully. Use no weights, bag, or contact.", "Keep your torso mostly facing forward; use only a small, comfortable turn."], breath: "Breathe out gently as you reach; breathe in as your hand returns." },
+    { name: "Jab–cross combination", category: "Boxercise", machine: "Clear, non-slip floor space", load: "No equipment · non-contact", setCount: 2, repLabel: "6 combos", rest: "45–60 sec between sets", demo: "boxer-combo", cues: ["Start with a relaxed stance and hands near chest height.", "Reach one hand forward gently, return it, then reach the other; reset your stance after each pair.", "Keep wrists straight, elbows soft, and punches light. Do not lock your elbows or strike anything.", "Avoid twisting your knees; keep feet planted or use only a tiny, comfortable pivot."], breath: "Breathe out lightly with each reach; breathe in as you reset." },
+    { name: "Low-impact side step & guard", category: "Boxercise", machine: "Clear, non-slip floor space", load: "No equipment · keep both feet low", setCount: 2, repLabel: "8 each side", rest: "45–60 sec between sets", demo: "boxer-step", cues: ["Begin in a comfortable stance with hands relaxed near chest height.", "Step a short distance to one side, bring the other foot in, then return to center.", "Repeat in the other direction without crossing your feet or rushing.", "Keep the floor clear and stay balanced; no jumping, contact, or fast turns."], breath: "Breathe naturally and move at an easy pace." }
+  ];
+  const BOXERCISE_LIBRARY_EXERCISES = [
+    { id: "boxer-step-reset", name: "Boxer step & reset", category: "Boxercise", machine: "Clear, non-slip floor space", load: "No equipment · non-contact", setCount: 2, repLabel: "8 each side", rest: "45–60 sec between sets", demo: "boxer-step", cues: ["Stand comfortably with hands relaxed near chest height.", "Take one small step diagonally, then return to your original stance.", "Keep your feet low and knees soft; move slowly enough to stay balanced.", "No jumping, bag work, sparring, or quick pivots."], breath: "Breathe naturally and reset between steps." }
+  ];
+  const ALL_LIBRARY_EXERCISES = [...LIBRARY_EXERCISES, ...BODYWEIGHT_LIBRARY_EXERCISES, ...BOXERCISE_LIBRARY_EXERCISES];
+  const LIBRARY_CATALOG = [
+    ...EXERCISES.map((exercise, index) => ({ ...exercise, id: `gym-core-${index + 1}`, category: "Machines", machine: "Gym strength machine", setCount: 3, repLabel: "10", isCore: true, planStyle: "strength", requiredLocation: "gym" })),
+    ...BODYWEIGHT_CORE_EXERCISES.map((exercise, index) => ({ ...exercise, id: `bodyweight-core-${index + 1}`, isCore: true, planStyle: "bodyweight", includedInHomeStrength: index < HOME_CORE_EXERCISES.length })),
+    ...BOXERCISE_CORE_EXERCISES.map((exercise, index) => ({ ...exercise, id: `boxercise-core-${index + 1}`, isCore: true, planStyle: "boxercise" })),
+    ...ALL_LIBRARY_EXERCISES
+  ];
   const CARDIO = {
     A: { name: "Elliptical", duration: "10 minutes", details: "Easy to moderate pace", cue: "Move at a comfortable pace where you can still talk. Keep the resistance easy while you get familiar with the machine." },
     B: { name: "Treadmill walk", duration: "5 minutes", details: "Easy pace · start flat", cue: "Start at an easy walking pace and flat incline. One source mentions a 12% incline and another 2%; don't use either as a default — keep it flat and adjust only if comfortable." }
@@ -57,11 +93,31 @@ import { configurationError, supabase } from "./auth.js";
   const JOINT_SAFETY_COPY = "Keep elbows, knees, shoulders and hips comfortable and naturally aligned. Never pull a joint into position or force, twist or lock it; stop if you feel joint pain.";
   const SCHEDULE_3 = [0, 2, 4];
   const SCHEDULE_4 = [0, 1, 3, 5];
+  const FEEDBACK_PAGE_SIZE = 20;
+  const FEEDBACK_STATUSES = [
+    { value: "open", label: "Open" },
+    { value: "under_review", label: "Under review" },
+    { value: "planned", label: "Planned" },
+    { value: "deployed", label: "Deployed" },
+    { value: "cancelled", label: "Cancelled" }
+  ];
+  const FEEDBACK_CATEGORIES = {
+    bug: "Something isn't working",
+    idea: "New idea",
+    improvement: "Improve something",
+    other: "Something else"
+  };
 
   let state = createDefaultState();
   let currentUser = null;
   let currentSession = null;
   let sessionGeneration = 0;
+  let feedbackRequestGeneration = 0;
+  let feedbackItems = [];
+  let feedbackOffset = 0;
+  let feedbackHasMore = false;
+  let feedbackLoading = false;
+  let feedbackError = "";
   let saveTimer = null;
   let saveQueue = Promise.resolve(true);
   let saveRevision = 0;
@@ -69,6 +125,7 @@ import { configurationError, supabase } from "./auth.js";
   let activeWorkout = null;
   let libraryFilter = "all";
   let librarySearch = "";
+  let videoExperienceLevel = "beginner";
   let timerInterval = null;
   let timerRemaining = 60;
   let toastTimeout = null;
@@ -79,7 +136,7 @@ import { configurationError, supabase } from "./auth.js";
   function createDefaultState() {
     return {
       target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [],
-      trainingLocation: "gym", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
+      trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
   }
 
@@ -94,8 +151,9 @@ import { configurationError, supabase } from "./auth.js";
       goal: Object.prototype.hasOwnProperty.call(PREFERENCE_GOALS, saved.goal) ? saved.goal : "feel",
       customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
       workouts: Array.isArray(saved.workouts) ? saved.workouts.map(sanitizeWorkout).filter(Boolean).slice(-200) : [],
-      addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
+      addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
+      trainingStyle: ["bodyweight", "boxercise"].includes(saved.trainingStyle) ? saved.trainingStyle : "strength",
       displayName: typeof saved.displayName === "string" ? saved.displayName.trim().slice(0, 80) : "",
       age: Number.isInteger(Number(saved.age)) && Number(saved.age) >= 1 && Number(saved.age) <= 120 ? Number(saved.age) : null,
       weight: Number.isFinite(Number(saved.weight)) && Number(saved.weight) > 0 && Number(saved.weight) <= 1100 ? Number(saved.weight) : null,
@@ -114,6 +172,7 @@ import { configurationError, supabase } from "./auth.js";
       date: new Date(workout.date).toISOString(),
       session: workout.session,
       location: workout.location === "home" ? "home" : "gym",
+      trainingStyle: ["bodyweight", "boxercise"].includes(workout.trainingStyle) ? workout.trainingStyle : "strength",
       minutes: Math.max(0, Math.min(1440, Number(workout.minutes) || 0)),
       notes: typeof workout.notes === "string" ? workout.notes.slice(0, 500) : "",
       completedSets: Math.max(0, Number(workout.completedSets) || 0),
@@ -213,6 +272,12 @@ import { configurationError, supabase } from "./auth.js";
       authSignOut.hidden = true;
       authSignOut.disabled = false;
       currentUser = null;
+      feedbackRequestGeneration += 1;
+      feedbackItems = [];
+      feedbackOffset = 0;
+      feedbackHasMore = false;
+      feedbackLoading = false;
+      feedbackError = "";
       activeWorkout = null;
       state = createDefaultState();
       stopTimer();
@@ -224,6 +289,12 @@ import { configurationError, supabase } from "./auth.js";
     setAuthenticated(false);
     document.getElementById("auth-signout").hidden = false;
     currentUser = null;
+    feedbackRequestGeneration += 1;
+    feedbackItems = [];
+    feedbackOffset = 0;
+    feedbackHasMore = false;
+    feedbackLoading = false;
+    feedbackError = "";
     activeWorkout = null;
     state = createDefaultState();
     setAuthStatus("Loading your private progress…", false);
@@ -251,6 +322,7 @@ import { configurationError, supabase } from "./auth.js";
     setAuthenticated(true);
     renderAll();
     setSyncStatus("Progress syncs to your private account.", false);
+    if (document.getElementById("feedback-view").classList.contains("active")) void loadFeedback(true);
   }
 
   async function initializeAuthentication() {
@@ -396,6 +468,179 @@ import { configurationError, supabase } from "./auth.js";
     return new Intl.DateTimeFormat(undefined, options || { month: "short", day: "numeric" }).format(new Date(dateString));
   }
 
+  function formatTimestamp(timestamp) {
+    return new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZone: "UTC",
+      timeZoneName: "short"
+    }).format(new Date(timestamp));
+  }
+
+  function isFeedbackAdmin() {
+    return Boolean(currentUser && currentUser.app_metadata && currentUser.app_metadata.feedback_admin === true);
+  }
+
+  function renderReleaseNotes() {
+    const versionLabel = `v${APP_VERSION}`;
+    document.getElementById("app-version-visible").textContent = versionLabel;
+    document.getElementById("app-version-menu").textContent = versionLabel;
+    document.getElementById("app-version-dialog").textContent = versionLabel;
+    document.getElementById("show-release-notes-visible").setAttribute("aria-label", `View version history for current version ${versionLabel}`);
+    document.getElementById("release-history").innerHTML = RELEASE_HISTORY.map((release) => `
+      <article class="release-entry">
+        <div class="release-entry-heading"><strong>v${esc(release.version)}</strong><time datetime="${esc(release.recordedAt)}" title="Recorded in UTC">${esc(formatTimestamp(release.recordedAt))}</time></div>
+        <h3>${esc(release.title)}</h3>
+        <ul>${release.changes.map((change) => `<li>${esc(change)}</li>`).join("")}</ul>
+      </article>
+    `).join("");
+  }
+
+  function renderFeedback() {
+    const list = document.getElementById("feedback-list");
+    const statusMessage = document.getElementById("feedback-status-message");
+    const loadMore = document.getElementById("feedback-load-more");
+    const refresh = document.getElementById("refresh-feedback");
+    list.setAttribute("aria-busy", String(feedbackLoading));
+    statusMessage.textContent = feedbackError || (feedbackLoading ? "Loading the community board…" : "");
+    statusMessage.classList.toggle("feedback-error", Boolean(feedbackError));
+    refresh.disabled = feedbackLoading;
+    loadMore.hidden = !feedbackHasMore;
+    loadMore.disabled = feedbackLoading;
+
+    if (!feedbackItems.length) {
+      list.innerHTML = feedbackLoading || feedbackError
+        ? ""
+        : '<div class="card feedback-empty"><strong>No feedback yet.</strong><p>Be the first to share an idea or something that could work better.</p></div>';
+      return;
+    }
+
+    const owner = isFeedbackAdmin();
+    list.innerHTML = feedbackItems.map((item) => {
+      const status = FEEDBACK_STATUSES.find((entry) => entry.value === item.status) || FEEDBACK_STATUSES[0];
+      const category = FEEDBACK_CATEGORIES[item.category] || FEEDBACK_CATEGORIES.other;
+      const ownerResponse = typeof item.owner_response === "string" ? item.owner_response : "";
+      const ownerReview = owner
+        ? `<div class="feedback-review"><label class="field-label">App owner review
+              <select class="feedback-review-status" aria-label="Status for ${esc(item.title)}">${FEEDBACK_STATUSES.map((entry) => `<option value="${entry.value}"${entry.value === status.value ? " selected" : ""}>${entry.label}</option>`).join("")}</select>
+            </label>
+            <label class="field-label">Owner update <span>Optional · visible to signed-in members</span>
+              <textarea class="feedback-review-response" maxlength="2000" rows="3" placeholder="Share a progress note or response…">${esc(ownerResponse)}</textarea>
+            </label>
+            <button class="button button-outline feedback-review-save" data-save-feedback-review>Save owner review</button>
+          </div>`
+        : ownerResponse
+          ? `<div class="feedback-owner-response"><strong>App owner update</strong><p>${esc(ownerResponse)}</p></div>`
+          : "";
+      return `<article class="card feedback-item" data-feedback-id="${esc(item.id)}">
+        <div class="feedback-item-top"><span class="feedback-category">${esc(category)}</span><span class="feedback-status status-${esc(status.value)}">${esc(status.label)}</span></div>
+        <h3>${esc(item.title)}</h3>
+        <p class="feedback-body">${esc(item.body)}</p>
+        <div class="feedback-meta"><span>${item.user_id === currentUser.id ? "Your feedback" : "Community member"}</span><time datetime="${esc(item.created_at)}">${esc(formatDate(item.created_at, { month: "short", day: "numeric", year: "numeric" }))}</time></div>
+        ${ownerReview}
+      </article>`;
+    }).join("");
+  }
+
+  async function loadFeedback(reset) {
+    if (!supabase || !currentUser) return;
+    const userId = currentUser.id;
+    const request = ++feedbackRequestGeneration;
+    const offset = reset ? 0 : feedbackOffset;
+    const statusFilter = document.getElementById("feedback-status-filter").value;
+    feedbackLoading = true;
+    feedbackError = "";
+    renderFeedback();
+    try {
+      let query = supabase.from("app_feedback")
+        .select("id,user_id,title,category,body,status,owner_response,created_at")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + FEEDBACK_PAGE_SIZE - 1);
+      if (statusFilter !== "all") query = query.eq("status", statusFilter);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (request !== feedbackRequestGeneration || currentUser?.id !== userId) return;
+      const rows = Array.isArray(data) ? data : [];
+      feedbackItems = reset ? rows : feedbackItems.concat(rows);
+      feedbackOffset = offset + rows.length;
+      feedbackHasMore = rows.length === FEEDBACK_PAGE_SIZE;
+    } catch (error) {
+      if (request !== feedbackRequestGeneration || currentUser?.id !== userId) return;
+      console.error("Could not load the shared feedback board.", error);
+      feedbackError = "Feedback could not load. Check your connection and confirm the feedback migration has been applied.";
+    } finally {
+      if (request === feedbackRequestGeneration && currentUser?.id === userId) {
+        feedbackLoading = false;
+        renderFeedback();
+      }
+    }
+  }
+
+  async function submitFeedback(form) {
+    if (!supabase || !currentUser) return;
+    const submitButton = form.querySelector('button[type="submit"]');
+    const submitStatus = document.getElementById("feedback-submit-status");
+    const title = document.getElementById("feedback-title").value.trim();
+    const category = document.getElementById("feedback-category").value;
+    const body = document.getElementById("feedback-body").value.trim();
+    if (title.length < 4 || body.length < 10) {
+      submitStatus.textContent = "Add a short title and at least 10 characters of detail.";
+      submitStatus.classList.add("feedback-error");
+      return;
+    }
+    submitButton.disabled = true;
+    submitStatus.textContent = "Sending your feedback…";
+    submitStatus.classList.remove("feedback-error");
+    try {
+      const { error } = await supabase.from("app_feedback").insert({
+        user_id: currentUser.id,
+        title,
+        category,
+        body
+      });
+      if (error) throw error;
+      form.reset();
+      submitStatus.textContent = "Feedback shared with signed-in members. Thank you for helping improve the app.";
+      await loadFeedback(true);
+    } catch (error) {
+      console.error("Could not submit feedback.", error);
+      submitStatus.textContent = "Your feedback could not be sent. Check your connection and try again.";
+      submitStatus.classList.add("feedback-error");
+    } finally {
+      submitButton.disabled = false;
+    }
+  }
+
+  async function saveFeedbackReview(button) {
+    if (!supabase || !currentUser || !isFeedbackAdmin()) return;
+    const card = button.closest("[data-feedback-id]");
+    if (!card) return;
+    const status = card.querySelector(".feedback-review-status").value;
+    const ownerResponse = card.querySelector(".feedback-review-response").value.trim();
+    button.disabled = true;
+    try {
+      const { data, error } = await supabase.from("app_feedback").update({
+        status,
+        owner_response: ownerResponse,
+        reviewed_at: new Date().toISOString()
+      }).eq("id", card.dataset.feedbackId).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("No feedback row was updated; owner access may need a refreshed sign-in.");
+      showToast("Owner review saved.");
+      await loadFeedback(true);
+    } catch (error) {
+      console.error("Could not save the owner feedback review.", error);
+      showToast("The review could not be saved. Confirm owner access and try again.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function getSchedule() {
     return state.target === 4 ? SCHEDULE_4 : SCHEDULE_3;
   }
@@ -422,74 +667,134 @@ import { configurationError, supabase } from "./auth.js";
     return `<div class="session-safety profile-workout-warning" role="note"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Profile safety reminder.</strong> ${reminders.join(" ")} This app does not diagnose or adapt exercises based on your profile.</p></div>`;
   }
 
-  function getCoreExercises(location) {
+  function getTrainingLocation(style) {
+    return (style || state.trainingStyle) === "strength" ? state.trainingLocation : "home";
+  }
+
+  function getTrainingStyleLabel(style, location) {
+    const selectedStyle = style || state.trainingStyle;
+    if (selectedStyle === "bodyweight") return "Bodyweight";
+    if (selectedStyle === "boxercise") return "Boxercise";
+    return (location || state.trainingLocation) === "home" ? "Home strength" : "Gym strength";
+  }
+
+  function getCoreExercises(location, style) {
+    const selectedStyle = style || state.trainingStyle;
+    if (selectedStyle === "bodyweight") return BODYWEIGHT_CORE_EXERCISES;
+    if (selectedStyle === "boxercise") return BOXERCISE_CORE_EXERCISES;
     return (location || state.trainingLocation) === "home" ? HOME_CORE_EXERCISES : EXERCISES;
   }
 
-  function getAvailableLibraryExercises(location) {
-    return (location || state.trainingLocation) === "home"
-      ? LIBRARY_EXERCISES.filter((exercise) => exercise.category === "Free weights")
-      : LIBRARY_EXERCISES;
+  function getAvailableLibraryExercises(location, style) {
+    const selectedStyle = style || state.trainingStyle;
+    if (selectedStyle === "bodyweight") return BODYWEIGHT_LIBRARY_EXERCISES;
+    if (selectedStyle === "boxercise") return BOXERCISE_LIBRARY_EXERCISES;
+    if ((location || state.trainingLocation) === "home") {
+      return [...LIBRARY_EXERCISES.filter((exercise) => exercise.category === "Free weights"), ...BODYWEIGHT_LIBRARY_EXERCISES];
+    }
+    return LIBRARY_EXERCISES;
   }
 
-  function getCardio(session, location) {
+  function getCardio(session, location, style) {
+    const selectedStyle = style || state.trainingStyle;
+    if (selectedStyle === "boxercise") {
+      return { name: "Easy march in place", duration: "5 minutes", details: "Low impact · no equipment", cue: "March gently in place or take an easy walk. Keep both feet low, move at a conversational pace, and leave the punches for later in the session." };
+    }
+    if (selectedStyle === "bodyweight") {
+      return { name: "Easy walk or march", duration: "5 minutes", details: "Comfortable, conversational pace", cue: "Choose an easy walk or march in place. Start gently and use a pace where you can still talk." };
+    }
     if ((location || state.trainingLocation) === "home") {
       return { name: "Easy walk · treadmill optional", duration: "5 minutes", details: "Easy pace · flat if using a treadmill", cue: "Choose an easy walk, walk in place, or use a treadmill if you have one. Start flat and keep a pace where you can still talk." };
     }
     return CARDIO[session];
   }
 
-  function getWorkoutExercises(location) {
+  function getWorkoutExercises(location, style) {
     const selected = new Set(state.addedExerciseIds);
-    return [...getCoreExercises(location), ...getAvailableLibraryExercises(location).filter((exercise) => selected.has(exercise.id))];
+    const coreExercises = getCoreExercises(location, style);
+    return [...coreExercises, ...getAvailableLibraryExercises(location, style).filter((exercise) => selected.has(exercise.id))];
   }
 
   function renderVideoSearchLink(exerciseName) {
-    const query = encodeURIComponent(`${exerciseName} exercise demonstration proper form`);
-    return `<a class="video-search-link" href="https://www.youtube.com/results?search_query=${query}" target="_blank" rel="noopener noreferrer" aria-label="Search YouTube for ${esc(exerciseName)} demonstration">Find a video demo on YouTube <span aria-hidden="true">↗</span></a>`;
+    const searchLevel = videoExperienceLevel === "experienced" ? "advanced" : videoExperienceLevel;
+    const levelLabel = videoExperienceLevel.charAt(0).toUpperCase() + videoExperienceLevel.slice(1);
+    const query = encodeURIComponent(`${exerciseName} exercise demonstration ${searchLevel} proper form`);
+    return `<a class="video-search-link" href="https://www.youtube.com/results?search_query=${query}" target="_blank" rel="noopener noreferrer" aria-label="Search YouTube for a ${esc(levelLabel.toLowerCase())}-level demonstration of ${esc(exerciseName)}">Find a ${esc(levelLabel.toLowerCase())} demo on YouTube <span aria-hidden="true">↗</span></a>`;
+  }
+
+  function renderGripReminder(exercise) {
+    const usesResistanceEquipment = exercise.category === "Machines" || exercise.category === "Free weights" || exercise.machine === "Strength";
+    if (!usesResistanceEquipment) return "";
+    return `<p class="grip-reminder"><strong>Hands &amp; grip:</strong> Keep wrists straight and use the handle position shown for this exercise. If the machine offers inner, centre, and outer grips, change position only when it is designed for those options and an instructor has checked your form. There is no universal grip sequence for extra benefit.</p>`;
   }
 
   function applyLibrarySearch() {
     const cards = [...document.querySelectorAll(".library-card")];
+    const guide = document.getElementById("bodyweight-video-guide");
+    const searchTerm = librarySearch.trim().toLocaleLowerCase();
+    const showGuide = Boolean(guide && libraryFilter === "Bodyweight" && guide.dataset.search.includes(searchTerm));
+    if (guide) guide.hidden = !showGuide;
     let visible = 0;
     cards.forEach((card) => {
       const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
-        card.dataset.search.includes(librarySearch.trim().toLocaleLowerCase());
+        card.dataset.search.includes(searchTerm);
       card.hidden = !matches;
       if (matches) visible += 1;
     });
-    document.getElementById("library-empty").hidden = visible > 0;
-    document.getElementById("library-result-count").textContent = `${visible} ${visible === 1 ? "movement" : "movements"}`;
+    document.getElementById("library-empty").hidden = visible > 0 || showGuide;
+    document.getElementById("library-result-count").textContent = `${visible} ${visible === 1 ? "movement" : "movements"}${showGuide ? " · 1 featured video" : ""}`;
   }
 
   function renderLibrary() {
     const search = document.getElementById("library-search");
     if (!search) return;
     search.value = librarySearch;
+    document.getElementById("video-level-filter").value = videoExperienceLevel;
+    const availableExercises = LIBRARY_CATALOG;
+    const availableToAdd = new Set(getAvailableLibraryExercises().map((exercise) => exercise.id));
+    const availableCategories = new Set(availableExercises.map((exercise) => exercise.category));
+    if (libraryFilter !== "all" && !availableCategories.has(libraryFilter)) libraryFilter = "all";
     document.querySelectorAll("[data-library-filter]").forEach((button) => {
       const selected = button.dataset.libraryFilter === libraryFilter;
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
+      button.hidden = button.dataset.libraryFilter !== "all" && !availableCategories.has(button.dataset.libraryFilter);
     });
-    const availableExercises = getAvailableLibraryExercises();
     const selected = new Set(state.addedExerciseIds);
-    const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
+    const activeCount = availableToAdd.size ? [...availableToAdd].filter((id) => selected.has(id)).length : 0;
+    const planLabel = getTrainingStyleLabel();
     document.getElementById("selected-exercise-count").textContent = activeCount
-      ? `${activeCount} optional ${activeCount === 1 ? "movement" : "movements"} in your ${state.trainingLocation} plan`
-      : `No optional movements in your ${state.trainingLocation} plan`;
-    document.querySelectorAll('[data-library-filter="Machines"]').forEach((button) => { button.hidden = state.trainingLocation === "home"; });
+      ? `${activeCount} optional ${activeCount === 1 ? "movement" : "movements"} in your ${planLabel} plan`
+      : `No optional movements in your ${planLabel} plan`;
     document.getElementById("library-grid").innerHTML = availableExercises.map((exercise) => {
-      const isAdded = selected.has(exercise.id);
+      const isAdded = availableToAdd.has(exercise.id) && selected.has(exercise.id);
+      const included = Boolean(exercise.isCore && (
+        exercise.planStyle === state.trainingStyle &&
+        (!exercise.requiredLocation || exercise.requiredLocation === state.trainingLocation) ||
+        exercise.includedInHomeStrength && state.trainingStyle === "strength" && state.trainingLocation === "home"
+      ));
+      const switchPlan = exercise.planStyle === "boxercise" || exercise.category === "Boxercise"
+        ? { value: "boxercise", label: "See Boxercise plan" }
+        : exercise.planStyle === "bodyweight" || exercise.category === "Bodyweight"
+          ? { value: "bodyweight", label: "See Bodyweight plan" }
+          : exercise.requiredLocation === "gym" || exercise.category === "Machines"
+            ? { value: "strength-gym", label: "See Gym strength plan" }
+            : { value: "strength", label: "Choose a strength plan" };
+      const action = included
+        ? '<button class="button button-added library-add-button" disabled>Included in this routine <span aria-hidden="true">✓</span></button>'
+        : availableToAdd.has(exercise.id)
+          ? `<button class="button ${isAdded ? "button-added" : "button-dark"} library-add-button" data-toggle-exercise="${esc(exercise.id)}" aria-pressed="${isAdded}">${isAdded ? "Added to my plan" : "Add to my plan"} <span aria-hidden="true">${isAdded ? "✓" : "+"}</span></button>`
+          : `<button class="button button-outline library-add-button" data-library-plan="${switchPlan.value}">${switchPlan.label} <span aria-hidden="true">→</span></button>`;
       const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
       return `<article class="card library-card" data-category="${esc(exercise.category)}" data-search="${esc(searchText)}">
-        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span><h2>${esc(exercise.name)}</h2></div><span class="library-prescription">2 × 8</span></div>
+        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span><h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
         <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
         ${renderJointComfortCue()}
         <p class="library-equipment">${esc(exercise.machine)}</p>
         <p class="library-load${exercise.warning ? " warning" : ""}">${esc(exercise.load)}</p>
-        <details class="library-instructions"><summary>Setup &amp; form cues</summary><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing:</strong> ${esc(exercise.breath)}</p></details>
+        <details class="library-instructions"><summary>Setup &amp; form cues</summary><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing:</strong> ${esc(exercise.breath)}</p>${renderGripReminder(exercise)}</details>
         ${renderVideoSearchLink(exercise.name)}
-        <button class="button ${isAdded ? "button-added" : "button-dark"} library-add-button" data-toggle-exercise="${esc(exercise.id)}" aria-pressed="${isAdded}">${isAdded ? "Added to my plan" : "Add to my plan"} <span aria-hidden="true">${isAdded ? "✓" : "+"}</span></button>
+        ${action}
       </article>`;
     }).join("");
     applyLibrarySearch();
@@ -498,9 +803,14 @@ import { configurationError, supabase } from "./auth.js";
   function renderExercisePicker() {
     const options = document.getElementById("exercise-picker-options");
     if (!options) return;
-    document.getElementById("exercise-picker-intro").textContent = state.trainingLocation === "home"
-      ? "Your three bodyweight movements are included. Add optional free-weight exercises that match equipment you own; start with one or two."
-      : "Your five core machines are included. Add optional movements that match your equipment; start with one or two.";
+    const intro = {
+      bodyweight: "Your five-movement bodyweight routine is included. Add optional floor-based variations if they feel comfortable.",
+      boxercise: "Your non-contact, low-impact boxercise drills are included. Add a gentle footwork variation if you want; no bag or weights are used.",
+      strength: state.trainingLocation === "home"
+        ? "Your three bodyweight movements are included. Add optional free-weight or bodyweight exercises that match your space and equipment."
+        : "Your five core machines are included. Add optional movements that match your equipment; start with one or two."
+    }[state.trainingStyle];
+    document.getElementById("exercise-picker-intro").textContent = intro;
     const availableExercises = getAvailableLibraryExercises();
     const selected = new Set(state.addedExerciseIds);
     const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
@@ -508,7 +818,7 @@ import { configurationError, supabase } from "./auth.js";
     options.innerHTML = availableExercises.map((exercise) => `
       <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
         <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
-        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category)} · 2 sets of 8</small></span>
+        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
         <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
       </label>`).join("");
   }
@@ -558,15 +868,21 @@ import { configurationError, supabase } from "./auth.js";
 
   function renderDashboard() {
     const next = getNextSession();
-    const cardio = getCardio(next.session);
-    const coreLabel = state.trainingLocation === "home" ? "three bodyweight movements" : "the five core machines";
+    const location = getTrainingLocation();
+    const cardio = getCardio(next.session, location);
+    const coreExercises = getCoreExercises(location);
+    const coreLabel = state.trainingStyle === "boxercise"
+      ? "gentle, non-contact boxercise drills"
+      : state.trainingStyle === "bodyweight"
+        ? "five bodyweight movements"
+        : state.trainingLocation === "home" ? "three bodyweight movements" : "the five core machines";
     document.getElementById("next-day-label").textContent = `NEXT · ${DAY_NAMES[next.day].toUpperCase()}`;
-    document.getElementById("next-session-tag").textContent = `${state.trainingLocation.toUpperCase()} · SESSION ${next.session}`;
+    document.getElementById("next-session-tag").textContent = `${getTrainingStyleLabel()} · SESSION ${next.session}`;
     document.getElementById("next-title").innerHTML = next.session === "A" ? "Find your<br>starting stride." : "One step at<br>a time.";
-    const addOnCount = getWorkoutExercises().length - getCoreExercises().length;
+    const addOnCount = getWorkoutExercises(location).length - coreExercises.length;
     const addOnText = addOnCount ? ` Plus ${addOnCount} optional ${addOnCount === 1 ? "movement" : "movements"}.` : "";
     document.getElementById("next-description").textContent = `${cardio.name} (${cardio.duration}), gentle mobility, and ${coreLabel}.${addOnText}`;
-    document.getElementById("next-duration").textContent = state.trainingLocation === "home"
+    document.getElementById("next-duration").textContent = state.trainingStyle !== "strength" || state.trainingLocation === "home"
       ? addOnCount ? "About 20–30 min · add-ons need extra time" : "About 20–30 min at your pace"
       : addOnCount ? "35–40 min core · extra time for add-ons" : "35–40 min core session";
     document.getElementById("week-summary").textContent = String(state.target);
@@ -624,8 +940,17 @@ import { configurationError, supabase } from "./auth.js";
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
-    document.getElementById("timing-note-copy").innerHTML = state.trainingLocation === "home"
-      ? "<strong>Time estimate:</strong> around 20–30 minutes for the short bodyweight session; pace and optional equipment change the timing. A gentle walk or treadmill session may be used for the warm-up."
+    document.querySelectorAll("[data-training-style]").forEach((button) => {
+      const selected = button.dataset.trainingStyle === state.trainingStyle;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    document.getElementById("training-location-switch").hidden = state.trainingStyle !== "strength";
+    document.getElementById("training-location-help").hidden = state.trainingStyle === "strength";
+    document.getElementById("timing-note-copy").innerHTML = state.trainingStyle !== "strength"
+      ? `<strong>Time estimate:</strong> around 20–30 minutes for the ${state.trainingStyle === "boxercise" ? "low-impact, non-contact boxercise" : "bodyweight"} session, including an easy warm-up and recovery breaks. Move at your own pace; optional variations take extra time.`
+      : state.trainingLocation === "home"
+        ? "<strong>Time estimate:</strong> around 20–30 minutes for the short home strength session; pace and optional equipment change the timing. A gentle walk or treadmill session may be used for the warm-up."
       : "<strong>Time estimate:</strong> around 35–40 minutes for the five-machine core session; allow 50–60 minutes if setup, rests and a slower pace take longer. Optional add-ons need extra time. The gentle walk home (~20 minutes) is optional cool-down time.";
     const schedule = getSchedule();
     const planList = document.getElementById("schedule-list");
@@ -633,8 +958,13 @@ import { configurationError, supabase } from "./auth.js";
       const planned = schedule.includes(index);
       const completed = planned && state.workouts.some((workout) => new Date(workout.date).getDay() === (index + 1) % 7 && isInCurrentWeek(workout.date));
       const session = sessionForDay(index);
-      const cardio = getCardio(session);
-      const workoutType = state.trainingLocation === "home" ? "bodyweight & optional home equipment" : "strength machines";
+      const location = getTrainingLocation();
+      const cardio = getCardio(session, location);
+      const workoutType = state.trainingStyle === "boxercise"
+        ? "low-impact, non-contact boxercise"
+        : state.trainingStyle === "bodyweight"
+          ? "bodyweight training"
+          : state.trainingLocation === "home" ? "bodyweight & optional home equipment" : "strength machines";
       return `<button class="schedule-row${planned ? " planned" : ""}${completed ? " done" : ""}${selectedPlanDay === index ? " selected" : ""}" data-plan-day="${index}" aria-pressed="${selectedPlanDay === index}">
         <span class="schedule-day"><span>${DAY_SHORT[index]}</span><strong>${day}</strong></span>
         <span class="schedule-session"><strong>${planned ? `Session ${session} · ${cardio.name}` : "Rest & recover"}</strong><span>${planned ? `${cardio.duration} warm-up · ${workoutType}` : "Light movement if you feel like it"}</span></span>
@@ -653,12 +983,23 @@ import { configurationError, supabase } from "./auth.js";
       detail.innerHTML = `<span class="session-tag">REST & RECOVER</span><h2>A day to recharge.</h2><p>${DAY_NAMES[day]} is an unplanned day. Rest is part of the routine — choose gentle movement only if it feels good.</p><ul class="detail-list"><li>Take an easy walk if you want to.</li><li>Drink water and let your body recover.</li><li>Feeling very sore? Give yourself more rest.</li></ul>`;
       return;
     }
-    const cardio = getCardio(session);
-    const addOnCount = getWorkoutExercises().length - getCoreExercises().length;
-    const addOnLine = addOnCount ? `<li>${addOnCount} optional add-on${addOnCount === 1 ? "" : "s"} · 2 × 8 each</li><li>Allow extra time for setup and add-on sets</li>` : "";
-    const core = state.trainingLocation === "home" ? "3 bodyweight movements · 2 × 8 each" : "5 core machines · 3 × 10 each";
-    const warmUp = state.trainingLocation === "home" ? "5 min easy walk or treadmill (if available)" : `${cardio.duration} easy warm-up`;
-    detail.innerHTML = `<span class="session-tag">${state.trainingLocation.toUpperCase()} · SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${cardio.name} &amp; strength</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li>${core}</li>${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">↗</span></button><button class="text-button" data-open-exercise-picker>Choose exercises</button></div>`;
+    const location = getTrainingLocation();
+    const cardio = getCardio(session, location);
+    const coreExercises = getCoreExercises(location);
+    const addOns = getWorkoutExercises(location).slice(coreExercises.length);
+    const addOnLine = addOns.length
+      ? `${addOns.map((exercise) => `<li>${esc(exercise.name)} · ${getSetCount(exercise)} × ${esc(exercise.repLabel)}</li>`).join("")}<li>Allow extra time for optional movements</li>`
+      : "";
+    const core = state.trainingStyle === "boxercise"
+      ? `${coreExercises.length} non-contact boxercise drills · 2 sets each`
+      : state.trainingStyle === "bodyweight"
+        ? `${coreExercises.length} bodyweight movements · 2 × 8 each`
+        : state.trainingLocation === "home" ? "3 bodyweight movements · 2 × 8 each" : "5 core machines · 3 × 10 each";
+    const warmUp = `${cardio.duration} easy warm-up`;
+    const safety = state.trainingStyle === "boxercise"
+      ? "<li>Keep punches light and in the air; no contact, bag work, weights, or jumping</li>"
+      : "";
+    detail.innerHTML = `<span class="session-tag">${esc(getTrainingStyleLabel())} · SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${state.trainingStyle === "boxercise" ? "Boxercise & movement" : state.trainingStyle === "bodyweight" ? "Bodyweight training" : `${cardio.name} &amp; strength`}</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li>${core}</li>${safety}${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">↗</span></button><button class="text-button" data-open-exercise-picker>Choose exercises</button></div>`;
   }
 
   function renderTracking() {
@@ -683,7 +1024,7 @@ import { configurationError, supabase } from "./auth.js";
         const doneSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
         const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
         const full = totalSets > 0 && doneSets === totalSets;
-        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${workout.location === "home" ? "Home" : "Gym"} · Session ${workout.session} · ${getCardio(workout.session, workout.location).name}</strong><small>${formatDate(workout.date, { weekday: "short", month: "short", day: "numeric" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
+        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${esc(getTrainingStyleLabel(workout.trainingStyle, workout.location))} · Session ${workout.session} · ${getCardio(workout.session, workout.location, workout.trainingStyle).name}</strong><small>${formatDate(workout.date, { weekday: "short", month: "short", day: "numeric" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
       }).join("");
     }
     renderProgressChart();
@@ -775,6 +1116,8 @@ import { configurationError, supabase } from "./auth.js";
     renderTracking();
     renderLibrary();
     renderExercisePicker();
+    renderFeedback();
+    renderReleaseNotes();
   }
 
   function showView(name) {
@@ -795,12 +1138,14 @@ import { configurationError, supabase } from "./auth.js";
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (name !== "workout") renderAll();
+    if (name === "feedback") void loadFeedback(true);
   }
 
   function startWorkout(session) {
     stopTimer();
-    const location = state.trainingLocation;
-    activeWorkout = { session: session || (state.workouts.length % 2 === 0 ? "A" : "B"), location, index: 0, exercises: getWorkoutExercises(location), sets: {}, controlled: {}, startedAt: Date.now(), finished: false };
+    const trainingStyle = state.trainingStyle;
+    const location = getTrainingLocation(trainingStyle);
+    activeWorkout = { session: session || (state.workouts.length % 2 === 0 ? "A" : "B"), location, trainingStyle, index: 0, exercises: getWorkoutExercises(location, trainingStyle), sets: {}, controlled: {}, startedAt: Date.now(), finished: false };
     renderWorkout();
     showView("workout");
   }
@@ -814,8 +1159,8 @@ import { configurationError, supabase } from "./auth.js";
     if (!activeWorkout) return;
     const content = document.getElementById("workout-content");
     const session = activeWorkout.session;
-    const cardio = getCardio(session, activeWorkout.location);
-    document.getElementById("workout-session-chip").textContent = `${activeWorkout.location.toUpperCase()} · SESSION ${session} · ${cardio.name.toUpperCase()}`;
+    const cardio = getCardio(session, activeWorkout.location, activeWorkout.trainingStyle);
+    document.getElementById("workout-session-chip").textContent = `${getTrainingStyleLabel(activeWorkout.trainingStyle, activeWorkout.location).toUpperCase()} · SESSION ${session} · ${cardio.name.toUpperCase()}`;
     if (activeWorkout.finished) {
       const doneSets = Object.values(activeWorkout.sets).flat().filter((set) => set.done).length;
       const totalSets = activeWorkout.exercises.reduce((total, exercise) => total + getSetCount(exercise), 0);
@@ -836,13 +1181,19 @@ import { configurationError, supabase } from "./auth.js";
       return;
     }
     if (index === 1) {
-      const coreExercises = getCoreExercises(activeWorkout.location);
+      const coreExercises = getCoreExercises(activeWorkout.location, activeWorkout.trainingStyle);
       const addOnCount = activeWorkout.exercises.length - coreExercises.length;
       const addOnMessage = addOnCount ? ` ${addOnCount} selected add-on${addOnCount === 1 ? " comes" : "s come"} after the core routine, at 2 sets of 8 each.` : "";
       const addOnChips = activeWorkout.exercises.slice(coreExercises.length).map((exercise) => `<span>${esc(exercise.name)}</span>`).join("");
-      const coreDescription = activeWorkout.location === "home" ? `${coreExercises.length} bodyweight movements · 2 × 8.` : `${coreExercises.length} machines · 3 × 10.`;
+      const coreDescription = activeWorkout.trainingStyle === "boxercise"
+        ? `${coreExercises.length} low-impact, non-contact drills · 2 sets each.`
+        : activeWorkout.trainingStyle === "bodyweight"
+          ? `${coreExercises.length} bodyweight movements · 2 × 8.`
+          : activeWorkout.location === "home" ? `${coreExercises.length} bodyweight movements · 2 × 8.` : `${coreExercises.length} machines · 3 × 10.`;
       const restDescription = activeWorkout.location === "home" ? "Rest 45–90 sec between sets and take 1.5–2 minutes between movements." : "Rest 45–60 sec between most sets, 60–90 sec on leg press, and 1.5–2 minutes between machines.";
-      const equipmentPrompt = activeWorkout.location === "home" ? "<strong>Check your space:</strong> use a stable chair or bench and clear the floor before starting." : "<strong>First time on a machine?</strong> Ask a gym instructor to show you the seat, pin and safe range.";
+      const equipmentPrompt = activeWorkout.trainingStyle === "boxercise"
+        ? "<strong>Non-contact only:</strong> clear a non-slip space; use no bag, weights, sparring, jumping or forceful punches."
+        : activeWorkout.location === "home" ? "<strong>Check your space:</strong> use a stable chair or bench and clear the floor before starting." : "<strong>First time on a machine?</strong> Ask a gym instructor to show you the seat, pin and safe range.";
       content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">MOBILITY · STEP 2 OF ${total}</p><h1>Find your range.</h1></div><p class="welcome-copy">A couple minutes is enough. These easy movements are a warm hello to your joints — not a stretch test.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">GENTLE MOVEMENT · 2–3 MIN</span><span class="exercise-count"><strong>02</strong> / ${total}</span></div><h2>A little mobility.</h2><p class="exercise-load"><strong>Keep it shallow &amp; easy</strong></p><div class="exercise-demo">${renderMobilityDemo()}<span class="demo-caption">MOVE WITHOUT PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">MOVE WITH EASE</p><ul class="cue-list"><li>Arm circles and shoulder rolls — small, relaxed movements.</li><li>Gentle torso twists without forcing your range.</li><li>Shallow hip hinges and knee bends, only as comfortable.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">YOUR CORE ROUTINE</p><h2>${coreDescription}</h2><p>${restDescription} Use a comfortable, controlled pace.${esc(addOnMessage)}</p>${addOnChips ? `<div class="selected-exercise-chips">${addOnChips}</div>` : ""}<button class="text-button mobility-picker-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">↗</span></button></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✓</span><h2>You're ready.</h2><p>Choose a movement, check your setup and move through one exercise at a time.</p><button class="button button-dark" data-next>Start with ${esc(activeWorkout.exercises[0].name)} <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p>${equipmentPrompt}</p></div></aside></div>`;
       return;
     }
@@ -861,6 +1212,7 @@ import { configurationError, supabase } from "./auth.js";
     const exercise = activeWorkout.exercises[exerciseIndex];
     const setCount = getSetCount(exercise);
     const targetReps = getTargetReps(exercise);
+    const targetDescription = exercise.repLabel || String(targetReps);
     const rows = activeWorkout.sets[exercise.name] || Array.from({ length: setCount }, () => ({ reps: Number(targetReps), rir: 2, done: false }));
     activeWorkout.sets[exercise.name] = rows;
     const rest = exercise.rest || (exerciseIndex === 2 ? "60–90 sec between sets" : "45–60 sec between sets");
@@ -868,7 +1220,9 @@ import { configurationError, supabase } from "./auth.js";
     const formReminder = activeWorkout.location === "home"
       ? "Check that nearby furniture and equipment are stable; clear the floor before moving."
       : exercise.category ? "Use a comfortable range; ask an instructor if setup is unfamiliar." : "Selector pin secure, hydration nearby, wipe the machine after.";
-    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">STRENGTH · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetReps)} comfortable reps. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetReps)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVideoSearchLink(exercise.name)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels"><span>SET</span><span>REPS</span><span>REPS LEFT</span><span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label><input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+    const styleLabel = activeWorkout.trainingStyle === "boxercise" ? "BOXERCISE" : activeWorkout.trainingStyle === "bodyweight" ? "BODYWEIGHT" : "STRENGTH";
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVideoSearchLink(exercise.name)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels"><span>SET</span><span>REPS</span><span>REPS LEFT</span><span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label><input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+    content.querySelector(".form-cues").insertAdjacentHTML("beforeend", renderGripReminder(exercise));
   }
 
   function enhanceRestTimer(content) {
@@ -966,7 +1320,14 @@ import { configurationError, supabase } from "./auth.js";
       "chair-squat": ["Stand up|then sit slowly|FEET STAY PLANTED", "Sit-to-stand: stand smoothly from a stable chair, then sit back down with control.", "up"],
       "wall-pushup": ["Press away|from the wall|BODY STAYS LONG", "Wall push-up: bend your elbows to move toward the wall, then push away smoothly.", "left"],
       "glute-bridge": ["Lift hips|then lower slowly|NO BACK ARCH", "Glute bridge: gently lift your hips without arching your lower back, then lower slowly.", "up"],
-      "bench-press": ["Press weights|up gently|SHOULDERS EASY", "Dumbbell bench press: press light weights smoothly without locking elbows, then lower only as far as comfortable.", "up"]
+      "bench-press": ["Press weights|up gently|SHOULDERS EASY", "Dumbbell bench press: press light weights smoothly without locking elbows, then lower only as far as comfortable.", "up"],
+      "bird-dog": ["Reach opposite|arm & leg|HIPS STAY LEVEL", "Bird dog: reach one arm and the opposite leg while keeping your back comfortable and hips steady.", "right"],
+      "calf-raise": ["Rise gently|then lower|HOLD SUPPORT", "Supported calf raise: hold a stable support, rise onto your toes comfortably, then lower slowly.", "up"],
+      "dead-bug": ["Move one heel|then return|BACK COMFORTABLE", "Dead bug: move one heel away at a time while keeping your trunk steady and range comfortable.", "down"],
+      "wall-hinge": ["Hips back|touch the wall|BACK STAYS LONG", "Wall-supported hip hinge: push your hips back to gently touch the wall, then stand tall.", "down"],
+      "boxer-step": ["Small steps|then reset|STAY BALANCED", "Boxer step: take small, low-impact steps and return to a comfortable stance without jumping.", "right"],
+      "boxer-jab": ["Reach gently|then return|ELBOWS SOFT", "Alternating straight punches: reach into open air, stop before locking the elbow, and return gently.", "right"],
+      "boxer-combo": ["Jab, cross|then reset|NO CONTACT", "Jab–cross: reach each hand gently in turn, then reset your stance without striking anything.", "right"]
     }[kind];
     const start = exerciseSvgStart(labels[1]);
     const floor = `<path class="demo-machine" d="M36 164h178"/>`;
@@ -1083,6 +1444,42 @@ import { configurationError, supabase } from "./auth.js";
         <g class="demo-moving demo-romanian-deadlift"><circle class="demo-head" cx="123" cy="47" r="9"/><path class="demo-torso" d="M114 59q9-6 18 0l6 45q-14 8-29 0z"/><path class="demo-limb" d="m116 75-8 25m22-25 7 25"/><path class="demo-active" d="M105 99v12m-5-7h10m20-5v12m-5-7h10"/></g>
         ${renderDemoGuide(labels[0], labels[2])}</svg>`;
     }
+    if (kind === "bird-dog") {
+      return `${start}${floor}<path class="demo-machine" d="M53 151h158"/>
+        <circle class="demo-head" cx="89" cy="106" r="8"/><path class="demo-torso" d="M98 103h60v13H98z"/><path class="demo-pants" d="m112 116-10 27m44-27 10 27"/>
+        <g class="demo-moving demo-bird-dog"><path class="demo-limb" d="m107 108-17 19-17 0m55-21 25-16 27 0"/><path class="demo-active" d="M155 90h24m-7-7 7 7-7 7"/></g>
+        <path class="demo-limb" d="m101 110-18 17m60-17 18 17"/>${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "calf-raise") {
+      return `${start}${floor}<path class="demo-machine" d="M177 61v102m-8 0h16"/>
+        <g class="demo-moving demo-calf-raise"><circle class="demo-head" cx="122" cy="46" r="9"/><path class="demo-torso" d="M113 58q9-6 18 0l6 43-29 0-5-34z"/><path class="demo-pants" d="m108 101-3 40m30-40 5 40"/><path class="demo-limb" d="m111 72-20 24m29-24 21 20m-37-22-12 5m49 17 20-29"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "dead-bug") {
+      return `${start}${floor}<path class="demo-machine" d="M47 148h168"/>
+        <g class="demo-moving demo-dead-bug"><circle class="demo-head" cx="72" cy="132" r="8"/><path class="demo-torso" d="M82 126h55v14H82z"/><path class="demo-limb" d="m101 126-8-28-13-5m29 34 8-29 13-7m-28 47 20 16 24 0m-20-16 19-15 17-1"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "wall-hinge") {
+      return `${start}${floor}<path class="demo-machine" d="M191 39v124"/>
+        <g class="demo-moving demo-wall-hinge"><circle class="demo-head" cx="124" cy="47" r="9"/><path class="demo-torso" d="M115 59q9-6 18 0l6 43q-14 8-29 0z"/><path class="demo-pants" d="m112 102-8 34-15 4m41-38 10 34 15 4"/><path class="demo-limb" d="m116 74-8 29m21-29 8 29"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "boxer-step") {
+      return `${start}${floor}<g class="demo-moving demo-boxer-step"><circle class="demo-head" cx="124" cy="47" r="9"/><path class="demo-torso" d="M115 59q9-6 18 0l6 42q-14 8-29 0z"/><path class="demo-pants" d="m112 101-11 30-10 3m40-33 10 23 14 2"/><path class="demo-limb" d="m115 72-13 12 7 11m23-23 13 12-7 11"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "boxer-jab") {
+      return `${start}${floor}<circle class="demo-head" cx="124" cy="47" r="9"/><path class="demo-torso" d="M115 59q9-6 18 0l6 42q-14 8-29 0z"/><path class="demo-pants" d="m112 101-11 30-10 3m40-33 10 23 14 2"/>
+        <path class="demo-limb" d="m115 72-13 12 7 11"/><g class="demo-moving demo-boxer-jab"><path class="demo-limb" d="m133 72 14 12 22 0"/><path class="demo-active" d="M169 78h12m-6-6v12"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "boxer-combo") {
+      return `${start}${floor}<circle class="demo-head" cx="124" cy="47" r="9"/><path class="demo-torso" d="M115 59q9-6 18 0l6 42q-14 8-29 0z"/><path class="demo-pants" d="m112 101-11 30-10 3m40-33 10 23 14 2"/>
+        <g class="demo-moving demo-boxer-jab"><path class="demo-limb" d="m115 72-13 12 7 11"/><path class="demo-active" d="M107 92h10"/></g>
+        <g class="demo-moving demo-boxer-cross"><path class="demo-limb" d="m133 72 14 12 22 0"/><path class="demo-active" d="M169 78h12"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
     return `${start}${floor}${machineBase}<circle class="demo-head" cx="124" cy="61" r="9"/>
       <path class="demo-torso" d="M115 73q9-6 18 0l6 32q-14 8-29 0z"/><path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
       <path class="demo-limb" d="m132 82 8 13"/><circle class="demo-joint" cx="140" cy="95" r="4"/>
@@ -1161,7 +1558,7 @@ import { configurationError, supabase } from "./auth.js";
     const doneSets = exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
     const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
     const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
-    state.workouts.push({ date: new Date().toISOString(), session: activeWorkout.session, location: activeWorkout.location, minutes, exercises, completedSets: doneSets });
+    state.workouts.push({ date: new Date().toISOString(), session: activeWorkout.session, location: activeWorkout.location, trainingStyle: activeWorkout.trainingStyle, minutes, exercises, completedSets: doneSets });
     state.workouts = state.workouts.slice(-200);
     activeWorkout = null;
     renderAll();
@@ -1327,6 +1724,23 @@ import { configurationError, supabase } from "./auth.js";
       void deleteAllAccountData();
       return;
     }
+    if (target.id === "show-release-notes" || target.id === "show-release-notes-visible") {
+      renderReleaseNotes();
+      document.getElementById("release-notes-dialog").showModal();
+      return;
+    }
+    if (target.id === "refresh-feedback") {
+      void loadFeedback(true);
+      return;
+    }
+    if (target.id === "feedback-load-more") {
+      void loadFeedback(false);
+      return;
+    }
+    if (target.hasAttribute("data-save-feedback-review")) {
+      void saveFeedbackReview(target);
+      return;
+    }
     if (target.id === "export-progress") {
       downloadProgress();
       return;
@@ -1359,6 +1773,20 @@ import { configurationError, supabase } from "./auth.js";
       showToast(exists ? "Removed from your plan." : "Added to your plan. You can change this anytime.");
       return;
     }
+    if (target.dataset.libraryPlan) {
+      if (target.dataset.libraryPlan === "boxercise") state.trainingStyle = "boxercise";
+      else if (target.dataset.libraryPlan === "bodyweight") state.trainingStyle = "bodyweight";
+      else {
+        state.trainingStyle = "strength";
+        if (target.dataset.libraryPlan === "strength-gym") state.trainingLocation = "gym";
+      }
+      libraryFilter = "all";
+      selectedPlanDay = getSchedule()[0];
+      saveState();
+      showView("plan");
+      showToast(`Your ${getTrainingStyleLabel()} plan is ready.`);
+      return;
+    }
     if (target.id === "open-settings" || target.id === "edit-goals") {
       openSettings();
       return;
@@ -1385,6 +1813,15 @@ import { configurationError, supabase } from "./auth.js";
       saveState();
       renderAll();
       showToast(`Your ${state.trainingLocation} plan is ready.`);
+      return;
+    }
+    if (target.dataset.trainingStyle) {
+      state.trainingStyle = ["bodyweight", "boxercise"].includes(target.dataset.trainingStyle) ? target.dataset.trainingStyle : "strength";
+      libraryFilter = "all";
+      selectedPlanDay = getSchedule()[0];
+      saveState();
+      renderAll();
+      showToast(`Your ${getTrainingStyleLabel()} plan is ready.`);
       return;
     }
     if (target.dataset.planDay !== undefined) {
@@ -1450,6 +1887,17 @@ import { configurationError, supabase } from "./auth.js";
     handleSetChange(event);
   });
   document.addEventListener("change", (event) => {
+    if (event.target.id === "video-level-filter") {
+      videoExperienceLevel = ["beginner", "intermediate", "experienced"].includes(event.target.value)
+        ? event.target.value
+        : "beginner";
+      renderLibrary();
+      return;
+    }
+    if (event.target.id === "feedback-status-filter") {
+      void loadFeedback(true);
+      return;
+    }
     if (event.target.matches("[data-health-consideration]")) {
       const selectedId = event.target.dataset.healthConsideration;
       if (event.target.checked && selectedId === "none") {
@@ -1515,6 +1963,11 @@ import { configurationError, supabase } from "./auth.js";
     showToast("Your plan has been updated.");
   });
 
+  document.getElementById("feedback-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitFeedback(event.currentTarget);
+  });
+
   document.getElementById("settings-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
@@ -1522,6 +1975,9 @@ import { configurationError, supabase } from "./auth.js";
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
   document.getElementById("safety-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  document.getElementById("release-notes-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
