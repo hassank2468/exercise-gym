@@ -34,6 +34,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          SUPABASE_CAPTCHA_PROVIDER: ${{ vars.SUPABASE_CAPTCHA_PROVIDER }}
+          SUPABASE_CAPTCHA_SITE_KEY: ${{ vars.SUPABASE_CAPTCHA_SITE_KEY }}
         run: |
           mkdir _site
           cp index.html app.js auth.js styles.css _site/
@@ -46,6 +48,8 @@ jobs:
           config = {
               "supabaseUrl": os.environ.get("SUPABASE_URL", ""),
               "supabaseAnonKey": os.environ.get("SUPABASE_ANON_KEY", ""),
+              "captchaProvider": os.environ.get("SUPABASE_CAPTCHA_PROVIDER", "").strip().lower(),
+              "captchaSiteKey": os.environ.get("SUPABASE_CAPTCHA_SITE_KEY", ""),
           }
           contents = "window.FORM_CONFIG = Object.freeze(" + json.dumps(config) + ");\n"
           Path("_site/config.js").write_text(contents, encoding="utf-8")

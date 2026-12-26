@@ -38,6 +38,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-provider-buttons { display: grid; width: 100%; gap: 8px; }
 .auth-signin-button { width: 100%; min-height: 41px; font-size: 10px; }
 .auth-provider-buttons .auth-signin-button:disabled, .email-signin-row .button:disabled { border-color: #e0e4dd; background: #e9ece6; color: #899188; cursor: not-allowed; opacity: 1; transform: none; }
+.auth-captcha { display: grid; justify-items: center; gap: 5px; width: 100%; margin-top: 12px; }
+.auth-captcha-label { margin: 0; color: #67756a; font-size: 9px; font-weight: 600; }
+.auth-captcha-status { min-height: 14px; margin: 0; color: #788379; font-size: 9px; line-height: 1.5; }
 .email-signin-form { width: 100%; margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--line); text-align: left; }
 .email-signin-form > label { display: block; margin-bottom: 7px; color: #67756a; font-size: 9px; font-weight: 600; }
 .email-signin-row { display: flex; gap: 7px; }
@@ -959,6 +962,8 @@ html[data-theme="dark"] .app-shell :where(h2, h3, .brand, .profile-copy strong, 
 html[data-theme="dark"] .app-shell .eyebrow { color: var(--muted); }
 html[data-theme="dark"] .auth-copy,
 html[data-theme="dark"] .auth-status,
+html[data-theme="dark"] .auth-captcha-label,
+html[data-theme="dark"] .auth-captcha-status,
 html[data-theme="dark"] .email-signin-form > label { color: var(--body); }
 html[data-theme="dark"] .auth-footnote,
 html[data-theme="dark"] .auth-guest-note,

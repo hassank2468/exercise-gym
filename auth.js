@@ -1,4 +1,8 @@
 const config = window.FORM_CONFIG || {};
+const captchaConfig = Object.freeze({
+  provider: typeof config.captchaProvider === "string" ? config.captchaProvider.trim().toLowerCase() : "",
+  siteKey: typeof config.captchaSiteKey === "string" ? config.captchaSiteKey.trim() : ""
+});
 let supabase = null;
 let configurationError = null;
 
@@ -22,4 +26,4 @@ if (config.supabaseUrl && config.supabaseAnonKey) {
   }
 }
 
-export { configurationError, supabase };
+export { captchaConfig, configurationError, supabase };

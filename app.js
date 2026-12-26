@@ -1,4 +1,4 @@
-import { configurationError, supabase } from "./auth.js";
+import { captchaConfig, configurationError, supabase } from "./auth.js";
 import * as appData from "./src/data/app-data.js";
 import { APP_VERSION, RELEASE_HISTORY } from "./src/data/release-history.js";
 import { formatDate, formatDateTime, formatTimestamp, getUserTimeZone, toDateKey } from "./src/lib/date-time.js";
@@ -8,6 +8,7 @@ import { createFeedbackRepository } from "./src/services/feedback-repository.js"
 import { createProgressRepository } from "./src/services/progress-repository.js";
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
+import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 
 (() => {
   "use strict";
@@ -270,6 +271,11 @@ import { isAnonymousSession } from "./src/lib/auth-session.js";
     const providerButtons = [...document.querySelectorAll("[data-auth-provider]")];
     const emailButton = document.getElementById("email-signin");
     const guestButton = document.getElementById("guest-signin");
+    const captchaPanel = document.getElementById("auth-captcha-panel");
+    const captchaStatus = document.getElementById("auth-captcha-status");
+    const captchaSettingsPresent = Boolean(captchaConfig.provider || captchaConfig.siteKey);
+    let captchaWidget = null;
+    let captchaToken = "";
     if (configurationError) {
       console.error("The authentication configuration is invalid.", configurationError);
       setAuthStatus("Secure sign-in could not be initialized. Contact the site owner.", false);
@@ -280,17 +286,90 @@ import { isAnonymousSession } from "./src/lib/auth-session.js";
       return;
     }
 
+    async function prepareCaptchaWidget() {
+      captchaPanel.hidden = false;
+      captchaStatus.textContent = "Loading security verification…";
+      try {
+        captchaWidget = await renderCaptchaWidget({
+          provider: captchaConfig.provider,
+          siteKey: captchaConfig.siteKey,
+          container: document.getElementById("auth-captcha-widget"),
+          onVerify(token) {
+            captchaToken = token;
+            captchaStatus.textContent = "Verification complete. Continue as a guest.";
+            setAuthStatus("Security check complete. Continue as a guest.", false);
+          },
+          onExpire() {
+            captchaToken = "";
+            captchaStatus.textContent = "Verification expired. Complete the check again.";
+          },
+          onError() {
+            captchaToken = "";
+            captchaStatus.textContent = "Verification could not be completed. Try the check again.";
+          }
+        });
+        captchaStatus.textContent = "Complete the check above, then continue as a guest.";
+        return true;
+      } catch (error) {
+        console.error("Could not load the CAPTCHA widget.", error);
+        captchaStatus.textContent = "The security check could not load. Check the provider and site key, then retry.";
+        setAuthStatus("Guest sign-in security check could not load. Check your connection or CAPTCHA setup.", false);
+        return false;
+      }
+    }
+
     guestButton.disabled = false;
     guestButton.addEventListener("click", async () => {
       guestButton.disabled = true;
+      if (captchaSettingsPresent) {
+        if (!captchaConfig.provider || !captchaConfig.siteKey) {
+          captchaPanel.hidden = false;
+          captchaStatus.textContent = "Both the CAPTCHA provider and public site key are required.";
+          setAuthStatus("Guest security verification is not fully configured. Set both CAPTCHA Actions variables and redeploy.", false);
+          guestButton.disabled = false;
+          return;
+        }
+        if (!captchaWidget) {
+          await prepareCaptchaWidget();
+          guestButton.disabled = false;
+          return;
+        }
+        if (!captchaToken) {
+          setAuthStatus("Complete the security check above, then continue as a guest.", false);
+          guestButton.disabled = false;
+          return;
+        }
+      }
+
       setAuthStatus("Starting your private guest account…", false);
       try {
-        const { error } = await supabase.auth.signInAnonymously();
+        const credentials = captchaToken ? { options: { captchaToken } } : undefined;
+        const { error } = await supabase.auth.signInAnonymously(credentials);
         if (error) throw error;
       } catch (error) {
         console.error("Guest sign-in failed.", error);
+        const errorCode = String(error?.code || error?.error_code || "").toLowerCase();
+        const errorMessage = String(error?.message || "").toLowerCase();
+        if (errorCode === "captcha_failed" || errorMessage.includes("captcha")) {
+          if (captchaWidget) {
+            captchaToken = "";
+            captchaWidget.reset();
+            captchaStatus.textContent = "Verification was rejected or expired. Complete the check again.";
+          }
+          setAuthStatus(
+            captchaConfig.provider && captchaConfig.siteKey
+              ? "CAPTCHA verification was rejected or expired. Complete the check again and retry."
+              : "Supabase CAPTCHA protection is enabled, but this site has no public widget configuration. Set SUPABASE_CAPTCHA_PROVIDER and SUPABASE_CAPTCHA_SITE_KEY in GitHub Actions Variables, then redeploy.",
+            false
+          );
+        } else if (errorCode === "anonymous_provider_disabled" || errorCode === "anonymous_sign_in_disabled") {
+          setAuthStatus("Anonymous sign-ins are disabled in Supabase Auth. Enable the Anonymous Sign-Ins provider and try again.", false);
+        } else if (error?.status === 429 || /rate.?limit/.test(errorCode)) {
+          setAuthStatus("Guest sign-in is temporarily rate-limited. Wait a little while, then try again.", false);
+        } else {
+          setAuthStatus("Guest sign-in could not start. Check your connection or try again later.", false);
+        }
         guestButton.disabled = false;
-        setAuthStatus("Guest sign-in could not start. The site owner must enable anonymous sign-ins in Supabase Auth; try again later if sign-in is rate-limited.", false);
       }
     });
 

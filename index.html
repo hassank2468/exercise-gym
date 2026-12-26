@@ -26,6 +26,11 @@
           <button class="button button-outline auth-signin-button" data-auth-provider="github" disabled>Continue with GitHub <span aria-hidden="true">↗</span></button>
           <button class="button button-outline auth-signin-button" id="guest-signin" disabled>Continue as guest — no email required <span aria-hidden="true">↗</span></button>
         </div>
+        <div class="auth-captcha" id="auth-captcha-panel" hidden>
+          <p class="auth-captcha-label">Security verification</p>
+          <div id="auth-captcha-widget" role="group" aria-label="CAPTCHA security verification"></div>
+          <p class="auth-captcha-status" id="auth-captcha-status" role="status" aria-live="polite"></p>
+        </div>
         <p class="auth-guest-note">Guest progress is private, but tied to this browser session. Signing out or clearing browser data means you cannot recover it.</p>
         <form class="email-signin-form" id="email-signin-form">
           <label for="auth-email">Or get a one-time email sign-in link</label>
