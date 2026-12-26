@@ -1,16 +1,16 @@
-# Form — beginner gym companion
+# Exercise App — beginner workout companion
 
-A calm, responsive gym planner and workout tracker for people getting started. It includes a weekly schedule, clear animated posture illustrations, 12 optional machine and free-weight movements popular in many UK gyms, exercise setup/form cues, set logging, a rest timer, account-synced workout history, an interactive calendar, an animated weekly progress chart, and cautious progression guidance. The five-exercise starter routine stays unchanged unless you add optional movements.
+A calm, responsive beginner workout planner for gym and home training. Choose a three- or four-day week, follow the original five-machine gym routine or a bodyweight home routine, then add optional movements that match the equipment you have, including dumbbells, kettlebells, a stable bench, and treadmill walks. Animated posture demonstrations, setup/form cues, set logging, a rest timer, account-synced workout history, an interactive calendar, and cautious gym-machine progression guidance are included. Exercise pages offer clearly labeled YouTube search links; the app does not endorse individual videos.
 
 ## Live app
 
-[Open Form](https://hassank2468.github.io/exercise-gym/)
+[Open Exercise App](https://hassank2468.github.io/exercise-gym/)
 
 The app branch deploys automatically through GitHub Actions. The app stays locked until its authentication backend is configured.
 
 ## Private accounts and sign-in setup
 
-Workout plans and history are stored in Supabase, not shared browser storage. The sign-in screen currently offers Google, GitHub, and passwordless email; each must be enabled and configured in the Supabase project. Add other sign-in buttons only after their providers have been configured and tested. OAuth provider client secrets belong in Supabase's provider settings, never in this repository or frontend.
+Workout plans, optional profile details, and history are stored in each signed-in user's Supabase progress row, not shared browser storage; row-level security restricts access to that user. The optional profile can hold a display name, age, weight/unit, and selected health considerations. Health details are self-reported, are not used to diagnose or prescribe loads, and remain removable through **Delete all my data**. The sign-in screen currently offers Google, GitHub, and passwordless email; each must be enabled and configured in the Supabase project. Add other sign-in buttons only after their providers have been configured and tested. OAuth provider client secrets belong in Supabase's provider settings, never in this repository or frontend.
 
 To enable sign-in:
 
@@ -23,7 +23,7 @@ Sign out on shared devices. The account menu lets you download your data, remove
 
 Use **Choose exercises** on the overview, weekly plan, or pre-workout check-in to add or remove optional movements individually without leaving the current screen. The Exercise Library remains available when you want to browse animated demos and full setup cues.
 
-Exercise demos call out a movement-specific joint check and show the start, action, and slow return. Keep elbows, knees, shoulders, and hips comfortable and naturally aligned; never pull or force a joint into position.
+Exercise demos call out a movement-specific joint check and show the start, action, and slow return. Keep elbows, knees, shoulders, and hips comfortable and naturally aligned; never pull or force a joint into position. If you have health concerns or are under 18, involve a clinician (and a parent/guardian when appropriate) before starting; the app is not medical advice.
 
 ## Run locally
 
