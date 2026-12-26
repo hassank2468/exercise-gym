@@ -10,7 +10,7 @@ The app branch deploys automatically through GitHub Actions. The app stays locke
 
 ## Private accounts and sign-in setup
 
-Workout plans and history are stored in Supabase, not shared browser storage. Google, Microsoft, Apple, GitHub, and passwordless email sign-in are supported by the app; each provider must also be enabled and configured in the Supabase project. Microsoft uses Supabase's Azure provider. OAuth provider client secrets belong in Supabase's provider settings, never in this repository or frontend.
+Workout plans and history are stored in Supabase, not shared browser storage. The sign-in screen currently offers Google, GitHub, and passwordless email; each must be enabled and configured in the Supabase project. Add other sign-in buttons only after their providers have been configured and tested. OAuth provider client secrets belong in Supabase's provider settings, never in this repository or frontend.
 
 To enable sign-in:
 
