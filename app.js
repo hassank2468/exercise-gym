@@ -1,0 +1,898 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "form-gym-companion-v1";
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
+  const PREFERENCE_GOALS = {
+    feel: "Feel more energetic",
+    strength: "Build everyday strength",
+    confidence: "Feel more confident at the gym",
+    routine: "Create a routine for myself",
+    custom: "My own personal goal"
+  };
+  const EXERCISES = [
+    { name: "Lat pulldown", load: "11 kg", machine: "Strength", cues: ["Set the thigh pad snugly; sit tall with feet flat.", "Take a comfortable overhand grip just wider than shoulder-width.", "Pull the bar toward your upper chest, elbows pointing down; don't lean back.", "Return the bar slowly until your arms are comfortably long."], breath: "Breathe out as you pull; breathe in as the bar returns. Keep the movement smooth — about 2 seconds each way.", demo: "pulldown" },
+    { name: "Chest press", load: "9 kg + half-step add-on", machine: "Strength", cues: ["Adjust the seat so the handles are around mid-chest height.", "Keep your back against the pad, feet flat and wrists straight.", "Press the handles forward without locking your elbows.", "Let the handles return slowly; keep a soft bend in your elbows."], breath: "Breathe out as you press; breathe in on the slow return. Keep shoulders relaxed.", demo: "chest" },
+    { name: "Leg press", load: "3rd weight down — confirm with an instructor", machine: "Strength", warning: true, cues: ["Ask a gym instructor to confirm the starting load and seat position.", "Place feet about hip-width apart on the platform; knees track in line with toes.", "Lower only as far as comfortable while keeping your lower back supported.", "Press through your feet without locking your knees at the top."], breath: "Breathe in as you lower; breathe out as you press. Rest 60–90 seconds between sets.", demo: "leg" },
+    { name: "Seated row", load: "9 kg · seat/pad setting 4 (confirm on machine)", machine: "Strength", warning: true, cues: ["Confirm the seat and pad setting on the machine — setting 4 may be the seat/pad pin, not the weight.", "Sit tall with feet supported; start with arms long and shoulders relaxed.", "Pull the handles toward your torso, guiding elbows back without shrugging.", "Return slowly; avoid rounding your back or rocking your body."], breath: "Breathe out as you pull; breathe in on the controlled return.", demo: "row" },
+    { name: "Bicep curl", load: "9 kg + half-step add-on", machine: "Strength", cues: ["Adjust the seat/pad so you can rest your upper arms comfortably.", "Sit upright with your back supported and grip the handles gently.", "Curl the handles toward your shoulders while keeping upper arms still.", "Lower slowly until your arms are almost straight, not locked."], breath: "Breathe out as you curl; breathe in as you lower. Keep your shoulders easy.", demo: "curl" }
+  ];
+  const LIBRARY_EXERCISES = [
+    { id: "seated-leg-curl", name: "Seated leg curl", category: "Machines", machine: "Pin-loaded machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "leg-curl", cues: ["Adjust the seat and shin pad with an instructor; the pad should sit comfortably just above your ankles.", "Sit with your back against the support and knees aligned with the machine pivot.", "Curl your heels down and back smoothly without lifting your hips.", "Return slowly; use only a pain-free range and a light setting."] , breath: "Breathe out as you curl; breathe in on the slow return." },
+    { id: "shoulder-press", name: "Seated shoulder press", category: "Machines", machine: "Pin-loaded machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "shoulder", cues: ["Adjust the seat so handles begin around shoulder height; ask an instructor to show the adjustment.", "Keep your back supported, feet planted and wrists straight.", "Press up in a comfortable range without shrugging or locking your elbows.", "Lower the handles slowly back to the start position."] , breath: "Breathe out as you press; breathe in as you lower." },
+    { id: "cable-pressdown", name: "Cable triceps pressdown", category: "Machines", machine: "Cable station", load: "Use the lightest comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "pressdown", cues: ["Ask an instructor to set the pulley and attach a suitable handle.", "Stand comfortably with elbows close to your sides and shoulders relaxed.", "Press the handle down without leaning your body weight into it.", "Let your hands return slowly while keeping elbows comfortably near your sides."] , breath: "Breathe out as you press down; breathe in on the return." },
+    { id: "dumbbell-curl", name: "Standing dumbbell curl", category: "Free weights", machine: "Dumbbells", load: "Choose a very light pair you can control", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "dumbbell-curl", cues: ["Choose light dumbbells and ask for help if unsure how to pick them up safely.", "Stand with feet comfortable, shoulders relaxed and elbows near your sides.", "Curl the weights toward your shoulders without swinging or leaning back.", "Lower slowly until your arms are comfortably long; don't lock your elbows."] , breath: "Breathe out as you curl; breathe in as you lower." },
+    { id: "goblet-squat", name: "Goblet squat to a bench", category: "Free weights", machine: "Dumbbell · bench", load: "Begin with body weight; add a light dumbbell only if ready", setCount: 2, repLabel: "8", rest: "60–90 sec between sets", demo: "goblet-squat", warning: true, cues: ["Set a stable bench behind you; learn the movement with body weight first.", "If adding a dumbbell, hold it close to your chest and ask an instructor to check your setup.", "Sit your hips back toward the bench, keeping feet planted and knees tracking with toes.", "Touch or approach the bench gently, then stand smoothly without locking your knees."] , breath: "Breathe in as you sit toward the bench; breathe out as you stand." },
+    { id: "dumbbell-floor-press", name: "Dumbbell floor press", category: "Free weights", machine: "Dumbbells · floor mat", load: "Choose very light dumbbells; ask for setup help", setCount: 2, repLabel: "8", rest: "60–90 sec between sets", demo: "floor-press", warning: true, cues: ["Ask an instructor to demonstrate how to safely get into and out of position with dumbbells.", "Lie on a mat with knees bent and feet planted; begin with the weights beside your chest.", "Press up smoothly without banging the weights together or locking your elbows.", "Lower slowly until your upper arms lightly meet the floor; stop if your shoulders feel pinched."] , breath: "Breathe out as you press; breathe in on the slow lower." },
+    { id: "leg-extension", name: "Leg extension", category: "Machines", machine: "Pin-loaded machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "leg-extension", cues: ["Ask an instructor to align the seat and shin pad with your knee and lower leg.", "Sit with your back supported and knees lined up with the machine pivot.", "Straighten your knees through a comfortable range without snapping or locking them.", "Lower the pad slowly; stop if you feel knee pain."] , breath: "Breathe out as you straighten your legs; breathe in as you lower." },
+    { id: "pec-deck", name: "Pec deck chest fly", category: "Machines", machine: "Pec deck machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "pec-deck", cues: ["Ask an instructor to set the seat and handles so your elbows are around chest height.", "Sit with your back supported and keep a soft bend in your elbows.", "Bring the handles together smoothly without forcing your shoulders forward.", "Return slowly until you feel a gentle stretch; don't push into shoulder discomfort."] , breath: "Breathe out as the handles come together; breathe in on the slow return." },
+    { id: "hip-abductor", name: "Hip abductor machine", category: "Machines", machine: "Pin-loaded machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "hip-abductor", cues: ["Ask an instructor to show you the seat and pad adjustment.", "Sit back with feet supported and pads resting comfortably on the outside of your thighs.", "Move your knees outward in a small, comfortable range without rocking your body.", "Return slowly; stop if you feel pinching or pain in your hips."] , breath: "Breathe out as your knees move apart; breathe in as they return." },
+    { id: "dumbbell-lateral-raise", name: "Dumbbell lateral raise", category: "Free weights", machine: "Dumbbells", load: "Choose very light dumbbells you can control", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "lateral-raise", cues: ["Choose very light dumbbells; ask an instructor to show a comfortable starting position.", "Stand with feet steady, shoulders relaxed and elbows softly bent.", "Raise your arms out to the sides only as high as feels comfortable, usually below shoulder height.", "Lower slowly without swinging, shrugging or leaning."] , breath: "Breathe out as your arms rise; breathe in as they lower." },
+    { id: "supported-dumbbell-row", name: "Bench-supported dumbbell row", category: "Free weights", machine: "Dumbbell · flat bench", load: "Choose a light dumbbell; ask for setup help", setCount: 2, repLabel: "8 each side", rest: "45–60 sec between sets", demo: "supported-row", cues: ["Use a stable bench and ask an instructor to demonstrate a secure hand-and-knee position.", "Support one hand on the bench, keep your back long, and hold a light dumbbell in the other hand.", "Pull the weight toward your hip with your elbow close to your side; avoid twisting your torso.", "Lower slowly, then switch sides. Stop if your back or shoulder hurts."] , breath: "Breathe out as you row; breathe in as you lower." },
+    { id: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian deadlift", category: "Free weights", machine: "Dumbbells", load: "Practice the hip hinge without weights first", setCount: 2, repLabel: "8", rest: "60–90 sec between sets", demo: "romanian-deadlift", warning: true, cues: ["Ask an instructor to teach the hip hinge; practice without weights before adding a light pair.", "Stand tall with dumbbells close to your thighs, knees softly bent and back neutral.", "Push your hips back and let the weights slide close to your legs; stop at a comfortable stretch.", "Stand by bringing your hips forward. Don't round your back or lower farther than comfortable."] , breath: "Breathe in as your hips move back; breathe out as you stand." },
+  ];
+  const CARDIO = {
+    A: { name: "Elliptical", duration: "10 minutes", details: "Easy to moderate pace", cue: "Move at a comfortable pace where you can still talk. Keep the resistance easy while you get familiar with the machine." },
+    B: { name: "Treadmill walk", duration: "5 minutes", details: "Easy pace · start flat", cue: "Start at an easy walking pace and flat incline. One source mentions a 12% incline and another 2%; don't use either as a default — keep it flat and adjust only if comfortable." }
+  };
+  const JOINT_SAFETY_COPY = "Keep elbows, knees, shoulders and hips comfortable and naturally aligned. Never pull a joint into position or force, twist or lock it; stop if you feel joint pain.";
+  const SCHEDULE_3 = [0, 2, 4];
+  const SCHEDULE_4 = [0, 1, 3, 5];
+
+  let state = loadState();
+  let selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
+  let activeWorkout = null;
+  let libraryFilter = "all";
+  let librarySearch = "";
+  let timerInterval = null;
+  let timerRemaining = 60;
+  let toastTimeout = null;
+
+  function loadState() {
+    const defaults = { target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (!saved || typeof saved !== "object") return defaults;
+      return {
+        target: saved.target === 4 ? 4 : 3,
+        goal: Object.prototype.hasOwnProperty.call(PREFERENCE_GOALS, saved.goal) ? saved.goal : "feel",
+        customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
+        workouts: Array.isArray(saved.workouts) ? saved.workouts.filter(isValidWorkout).slice(-200) : [],
+        addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : []
+      };
+    } catch (error) {
+      console.warn("Could not read the saved workout plan.", error);
+      return defaults;
+    }
+  }
+
+  function isValidWorkout(workout) {
+    return workout && typeof workout === "object" &&
+      typeof workout.date === "string" &&
+      (workout.session === "A" || workout.session === "B") &&
+      Array.isArray(workout.exercises);
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      console.error("Could not save your workout. Check available browser storage.", error);
+      showToast("Your browser couldn't save this change. Check device storage settings.");
+    }
+  }
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+  }
+
+  function formatDate(dateString, options) {
+    return new Intl.DateTimeFormat(undefined, options || { month: "short", day: "numeric" }).format(new Date(dateString));
+  }
+
+  function getSchedule() {
+    return state.target === 4 ? SCHEDULE_4 : SCHEDULE_3;
+  }
+
+  function getSetCount(exercise) {
+    return exercise.setCount || 3;
+  }
+
+  function getTargetReps(exercise) {
+    return Number.parseInt(exercise.repLabel, 10) || 10;
+  }
+
+  function renderJointComfortCue() {
+    return `<div class="joint-comfort-note"><span aria-hidden="true">◇</span><p><strong>Joint comfort:</strong> ${esc(JOINT_SAFETY_COPY)}</p></div>`;
+  }
+
+  function getWorkoutExercises() {
+    const selected = new Set(state.addedExerciseIds);
+    return [...EXERCISES, ...LIBRARY_EXERCISES.filter((exercise) => selected.has(exercise.id))];
+  }
+
+  function applyLibrarySearch() {
+    const cards = [...document.querySelectorAll(".library-card")];
+    let visible = 0;
+    cards.forEach((card) => {
+      const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
+        card.dataset.search.includes(librarySearch.trim().toLocaleLowerCase());
+      card.hidden = !matches;
+      if (matches) visible += 1;
+    });
+    document.getElementById("library-empty").hidden = visible > 0;
+    document.getElementById("library-result-count").textContent = `${visible} ${visible === 1 ? "movement" : "movements"}`;
+  }
+
+  function renderLibrary() {
+    const search = document.getElementById("library-search");
+    if (!search) return;
+    search.value = librarySearch;
+    document.querySelectorAll("[data-library-filter]").forEach((button) => {
+      const selected = button.dataset.libraryFilter === libraryFilter;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    const selected = new Set(state.addedExerciseIds);
+    document.getElementById("selected-exercise-count").textContent = selected.size
+      ? `${selected.size} optional ${selected.size === 1 ? "movement" : "movements"} added to both sessions`
+      : "None added to your sessions";
+    document.getElementById("library-grid").innerHTML = LIBRARY_EXERCISES.map((exercise) => {
+      const isAdded = selected.has(exercise.id);
+      const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
+      return `<article class="card library-card" data-category="${esc(exercise.category)}" data-search="${esc(searchText)}">
+        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span><h2>${esc(exercise.name)}</h2></div><span class="library-prescription">2 × 8</span></div>
+        <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
+        ${renderJointComfortCue()}
+        <p class="library-equipment">${esc(exercise.machine)}</p>
+        <p class="library-load${exercise.warning ? " warning" : ""}">${esc(exercise.load)}</p>
+        <details class="library-instructions"><summary>Setup &amp; form cues</summary><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing:</strong> ${esc(exercise.breath)}</p></details>
+        <button class="button ${isAdded ? "button-added" : "button-dark"} library-add-button" data-toggle-exercise="${esc(exercise.id)}" aria-pressed="${isAdded}">${isAdded ? "Added to both sessions" : "Add to my sessions"} <span aria-hidden="true">${isAdded ? "✓" : "+"}</span></button>
+      </article>`;
+    }).join("");
+    applyLibrarySearch();
+  }
+
+  function renderExercisePicker() {
+    const options = document.getElementById("exercise-picker-options");
+    if (!options) return;
+    const selected = new Set(state.addedExerciseIds);
+    document.getElementById("picker-selected-count").textContent = `${selected.size} ${selected.size === 1 ? "movement" : "movements"} selected`;
+    options.innerHTML = LIBRARY_EXERCISES.map((exercise) => `
+      <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
+        <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
+        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category)} · 2 sets of 8</small></span>
+        <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
+      </label>`).join("");
+  }
+
+  function sessionsThisWeek() {
+    const now = new Date();
+    const start = new Date(now);
+    const day = (now.getDay() + 6) % 7;
+    start.setDate(now.getDate() - day);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 7);
+    return state.workouts.filter((workout) => {
+      const date = new Date(workout.date);
+      return date >= start && date < end;
+    }).length;
+  }
+
+  function getNextSession() {
+    const schedule = getSchedule();
+    const now = new Date();
+    const today = (now.getDay() + 6) % 7;
+    const completedToday = state.workouts.some((workout) => isInCurrentWeek(workout.date) && new Date(workout.date).getDay() === now.getDay());
+    const plannedDaysLeft = schedule.filter((day) => day > today || (day === today && !completedToday));
+    const plannedDay = plannedDaysLeft.length ? plannedDaysLeft[0] : schedule[0];
+    const number = state.workouts.length;
+    return { day: plannedDay, session: number % 2 === 0 ? "A" : "B" };
+  }
+
+  function renderHeader() {
+    const today = new Date();
+    document.getElementById("today-label").textContent = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(today);
+    document.getElementById("week-number").textContent = "WEEK 01";
+  }
+
+  function renderDashboard() {
+    const next = getNextSession();
+    const cardio = CARDIO[next.session];
+    document.getElementById("next-day-label").textContent = `NEXT · ${DAY_NAMES[next.day].toUpperCase()}`;
+    document.getElementById("next-session-tag").textContent = `SESSION ${next.session} · ${next.session === "A" ? "EASY START" : "WALK & STRENGTH"}`;
+    document.getElementById("next-title").innerHTML = next.session === "A" ? "Find your<br>starting stride." : "One step at<br>a time.";
+    const addOnText = state.addedExerciseIds.length ? ` Plus ${state.addedExerciseIds.length} optional ${state.addedExerciseIds.length === 1 ? "movement" : "movements"}.` : "";
+    document.getElementById("next-description").textContent = `${cardio.name} (${cardio.duration}), gentle mobility, and the five core machines.${addOnText}`;
+    document.getElementById("next-duration").textContent = state.addedExerciseIds.length ? "35–40 min core · extra time for add-ons" : "35–40 min core session";
+    document.getElementById("week-summary").textContent = String(state.target);
+
+    const schedule = getSchedule();
+    document.getElementById("week-days").innerHTML = DAY_NAMES.map((day, index) => {
+      const planned = schedule.includes(index);
+      const done = planned && state.workouts.some((workout) => new Date(workout.date).getDay() === (index + 1) % 7 && isInCurrentWeek(workout.date));
+      const session = sessionForDay(index);
+      return `<div class="day-chip${planned ? " planned" : ""}${done ? " completed" : ""}" title="${day}${planned ? done ? " · completed" : ` · session ${session}` : " · rest day"}"><span>${DAY_SHORT[index]}</span><strong>${done ? "✓" : planned ? session : "·"}</strong></div>`;
+    }).join("");
+
+    const count = state.workouts.length;
+    const minutes = state.workouts.reduce((total, workout) => total + (Number(workout.minutes) || 0), 0);
+    const weeklyCount = sessionsThisWeek();
+    document.getElementById("sessions-count").textContent = String(count);
+    document.getElementById("sessions-label").innerHTML = `${count === 1 ? "session" : "sessions"}<br>completed`;
+    document.getElementById("minutes-count").innerHTML = `${minutes}<span class="stat-unit">m</span>`;
+    document.getElementById("goal-count").innerHTML = `${Math.min(weeklyCount, state.target)}<span class="stat-unit">/${state.target}</span>`;
+    document.getElementById("weekly-progress").style.width = `${Math.min(100, weeklyCount / state.target * 100)}%`;
+    document.getElementById("goal-message").textContent = weeklyCount >= state.target ? "Weekly target reached — well done." : count === 0 ? "Your first session is a win." : `${Math.max(0, state.target - weeklyCount)} more to your weekly target.`;
+  }
+
+  function isInCurrentWeek(dateString) {
+    const date = new Date(dateString);
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 7);
+    return date >= start && date < end;
+  }
+
+  function sessionForDay(day) {
+    const schedule = getSchedule();
+    const slot = schedule.indexOf(day);
+    if (slot < 0) return "A";
+    const completedOnDay = state.workouts.filter((workout) => isInCurrentWeek(workout.date) && new Date(workout.date).getDay() === (day + 1) % 7);
+    if (completedOnDay.length) return completedOnDay[completedOnDay.length - 1].session;
+    const next = getNextSession();
+    const nextSlot = schedule.indexOf(next.day);
+    const offset = (slot - nextSlot + schedule.length) % schedule.length;
+    return (state.workouts.length + offset) % 2 === 0 ? "A" : "B";
+  }
+
+  function renderPlan() {
+    document.querySelectorAll("[data-target]").forEach((button) => {
+      const selected = Number(button.dataset.target) === state.target;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    const schedule = getSchedule();
+    const planList = document.getElementById("schedule-list");
+    const rows = DAY_NAMES.map((day, index) => {
+      const planned = schedule.includes(index);
+      const completed = planned && state.workouts.some((workout) => new Date(workout.date).getDay() === (index + 1) % 7 && isInCurrentWeek(workout.date));
+      const session = sessionForDay(index);
+      const cardio = CARDIO[session];
+      return `<button class="schedule-row${planned ? " planned" : ""}${completed ? " done" : ""}${selectedPlanDay === index ? " selected" : ""}" data-plan-day="${index}" aria-pressed="${selectedPlanDay === index}">
+        <span class="schedule-day"><span>${DAY_SHORT[index]}</span><strong>${day}</strong></span>
+        <span class="schedule-session"><strong>${planned ? `Session ${session} · ${cardio.name}` : "Rest & recover"}</strong><span>${planned ? `${cardio.duration} warm-up · strength machines` : "Light movement if you feel like it"}</span></span>
+        <span class="schedule-status">${completed ? "Done ✓" : planned ? "Planned" : "Rest day"}</span>
+      </button>`;
+    }).join("");
+    planList.innerHTML = `<div class="schedule-head"><span>DAY</span><span>YOUR PLAN</span><span>STATUS</span></div>${rows}`;
+    renderPlanDetail(selectedPlanDay);
+  }
+
+  function renderPlanDetail(day) {
+    const planned = getSchedule().includes(day);
+    const session = sessionForDay(day);
+    const detail = document.getElementById("plan-session-detail");
+    if (!planned) {
+      detail.innerHTML = `<span class="session-tag">REST & RECOVER</span><h2>A day to recharge.</h2><p>${DAY_NAMES[day]} is an unplanned day. Rest is part of the routine — choose gentle movement only if it feels good.</p><ul class="detail-list"><li>Take an easy walk if you want to.</li><li>Drink water and let your body recover.</li><li>Feeling very sore? Give yourself more rest.</li></ul>`;
+      return;
+    }
+    const cardio = CARDIO[session];
+    const addOnLine = state.addedExerciseIds.length ? `<li>${state.addedExerciseIds.length} optional add-on${state.addedExerciseIds.length === 1 ? "" : "s"} · 2 × 8 each</li><li>Allow extra time for setup and add-on sets</li>` : "";
+    detail.innerHTML = `<span class="session-tag">SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${cardio.name} &amp; strength</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${cardio.duration} easy warm-up</li><li>2–3 min of gentle mobility</li><li>5 core machines · 3 × 10 each</li>${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">↗</span></button><button class="text-button" data-open-exercise-picker>Choose exercises</button></div>`;
+  }
+
+  function renderTracking() {
+    const count = state.workouts.length;
+    const minutes = state.workouts.reduce((total, workout) => total + (Number(workout.minutes) || 0), 0);
+    const weekCount = sessionsThisWeek();
+    document.getElementById("tracking-stats").innerHTML = `
+      <article class="card tracking-stat"><p class="eyebrow">SESSIONS</p><strong>${count}</strong><span>times you showed up</span></article>
+      <article class="card tracking-stat"><p class="eyebrow">TIME IN MOTION</p><strong>${minutes}<small class="stat-unit"> min</small></strong><span>your movement adds up</span></article>
+      <article class="card tracking-stat"><p class="eyebrow">THIS WEEK</p><strong>${Math.min(weekCount, state.target)}<small class="stat-unit"> / ${state.target}</small></strong><span>${weekCount >= state.target ? "your weekly goal is met" : "sessions toward your goal"}</span></article>`;
+    const historyList = document.getElementById("history-list");
+    document.getElementById("history-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+    if (count === 0) {
+      historyList.innerHTML = `<div class="empty-state"><span aria-hidden="true">✳</span><strong>Your story starts here.</strong><p>Finish your first workout and it will appear here.</p></div>`;
+    } else {
+      historyList.innerHTML = [...state.workouts].reverse().slice(0, 12).map((workout) => {
+        const doneSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
+        const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
+        const full = totalSets > 0 && doneSets === totalSets;
+        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>Session ${workout.session} · ${CARDIO[workout.session].name}</strong><small>${formatDate(workout.date, { weekday: "short", month: "short", day: "numeric" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span></div>`;
+      }).join("");
+    }
+    const goalName = state.goal === "custom" && state.customGoal ? state.customGoal : PREFERENCE_GOALS[state.goal];
+    document.getElementById("goals-summary").textContent = goalName ? `Your focus: ${goalName}. Keep the routine gentle and consistent.` : "Set a personal goal to keep your plan focused on what matters to you.";
+    document.getElementById("suggestions-list").innerHTML = getProgressionSuggestions().map((name) =>
+      `<div class="suggestion"><strong>${esc(name)} · ready to consider</strong>You've met the controlled 3 × 10 + 2 reps-in-reserve guideline in two sessions. If it feels comfortable, ask an instructor and try just the smallest available increment.</div>`
+    ).join("");
+  }
+
+  function getProgressionSuggestions() {
+    return EXERCISES.filter((exercise) => {
+      const records = state.workouts.slice().reverse().map((workout) => workout.exercises.find((entry) => entry.name === exercise.name)).filter(Boolean);
+      if (records.length < 2) return false;
+      return records.slice(0, 2).every((record) => record.controlled === true && record.sets.length === 3 && record.sets.every((set) => set.done && Number(set.reps) === 10 && Number(set.rir) >= 2));
+    }).map((exercise) => exercise.name);
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderDashboard();
+    renderPlan();
+    renderTracking();
+    renderLibrary();
+    renderExercisePicker();
+  }
+
+  function showView(name) {
+    if (activeWorkout && name !== "workout") {
+      const leave = window.confirm("Leave your current workout? Your checked sets won't be saved until you finish.");
+      if (!leave) return;
+      stopTimer();
+      activeWorkout = null;
+    }
+    document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `${name}-view`));
+    document.querySelectorAll("[data-view]").forEach((button) => {
+      const active = button.dataset.view === name;
+      button.classList.toggle("active", active);
+      if (button.classList.contains("nav-link")) {
+        if (active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (name !== "workout") renderAll();
+  }
+
+  function startWorkout(session) {
+    stopTimer();
+    activeWorkout = { session: session || (state.workouts.length % 2 === 0 ? "A" : "B"), index: 0, exercises: getWorkoutExercises(), sets: {}, controlled: {}, startedAt: Date.now(), finished: false };
+    renderWorkout();
+    showView("workout");
+  }
+
+  function getCurrentExercise() {
+    if (!activeWorkout || activeWorkout.index < 2 || activeWorkout.index >= activeWorkout.exercises.length + 2) return null;
+    return activeWorkout.exercises[activeWorkout.index - 2];
+  }
+
+  function renderWorkout() {
+    if (!activeWorkout) return;
+    const content = document.getElementById("workout-content");
+    const session = activeWorkout.session;
+    document.getElementById("workout-session-chip").textContent = `SESSION ${session} · ${CARDIO[session].name.toUpperCase()}`;
+    if (activeWorkout.finished) {
+      const doneSets = Object.values(activeWorkout.sets).flat().filter((set) => set.done).length;
+      const totalSets = activeWorkout.exercises.reduce((total, exercise) => total + getSetCount(exercise), 0);
+      const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
+      content.innerHTML = `<div class="card session-complete"><span class="completion-mark" aria-hidden="true">✓</span><p class="eyebrow">YOU SHOWED UP</p><h1>That counts.<br><em>All of it.</em></h1><p>You made time for yourself and moved your body. That's worth celebrating — whether or not every set was finished.</p><div class="completion-stats"><div><strong>${doneSets}/${totalSets}</strong><span>sets checked</span></div><div><strong>${minutes}</strong><span>minutes here</span></div></div><button class="button button-dark" data-complete-workout>Save this session <span aria-hidden="true">↗</span></button></div>`;
+      return;
+    }
+    const index = activeWorkout.index;
+    const total = activeWorkout.exercises.length + 3;
+    const percent = index / total * 100;
+    if (index === 0) {
+      const cardio = CARDIO[session];
+      const inclineControl = session === "B" ? `<div class="incline-control"><label for="treadmill-incline">Treadmill incline <span id="incline-value">0%</span></label><input id="treadmill-incline" type="range" min="0" max="12" step="0.5" value="0" aria-describedby="incline-help"><small id="incline-help">Starts flat. Increase only if it feels easy and comfortable; otherwise stay at 0%.</small></div>` : "";
+      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">YOUR WARM-UP · STEP 1 OF ${total}</p><h1>Easy does it.</h1></div><p class="welcome-copy">${cardio.cue}</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">CARDIO · ${cardio.duration}</span><span class="exercise-count"><strong>01</strong> / ${total}</span></div><h2>${cardio.name}</h2><p class="exercise-load"><strong>${cardio.details}</strong></p>${inclineControl}<div class="exercise-demo">${renderCardioDemo(session)}<span class="demo-caption">EASY, CONVERSATIONAL PACE</span></div><div class="form-cues"><p class="eyebrow">A FEW GENTLE REMINDERS</p><ul class="cue-list"><li>Start slow and settle into a pace that feels comfortable.</li><li>You should be able to talk while you're moving.</li>${session === "B" ? "<li>Start the treadmill flat; adjust only if it feels easy and comfortable.</li>" : "<li>Keep the resistance easy while you learn the machine.</li>"}</ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">NEXT UP · 2–3 MIN</p><h2>Wake up gently.</h2><p>Move through these at an easy pace. Keep every movement comfortable and pain-free.</p><div class="mobility-moves"><span>Arm circles</span><span>Shoulder rolls</span><span>Torso twists</span><span>Shallow hip hinges</span><span>Easy knee bends</span></div></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">↗</span><h2>Ready to move on?</h2><p>Take your time. When your warm-up feels good, continue to the mobility check-in.</p><button class="button button-dark" data-next>Warm-up complete <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop if you feel unwell.</strong> Pause for chest discomfort, dizziness, unusual breathlessness, or sharp pain.</p></div></aside></div>`;
+      return;
+    }
+    if (index === 1) {
+      const addOnCount = activeWorkout.exercises.length - EXERCISES.length;
+      const addOnMessage = addOnCount ? ` ${addOnCount} selected add-on${addOnCount === 1 ? " comes" : "s come"} after the core routine, at 2 sets of 8 each.` : "";
+      const addOnChips = activeWorkout.exercises.slice(EXERCISES.length).map((exercise) => `<span>${esc(exercise.name)}</span>`).join("");
+      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">MOBILITY · STEP 2 OF ${total}</p><h1>Find your range.</h1></div><p class="welcome-copy">A couple minutes is enough. These easy movements are a warm hello to your joints — not a stretch test.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">GENTLE MOVEMENT · 2–3 MIN</span><span class="exercise-count"><strong>02</strong> / ${total}</span></div><h2>A little mobility.</h2><p class="exercise-load"><strong>Keep it shallow &amp; easy</strong></p><div class="exercise-demo">${renderMobilityDemo()}<span class="demo-caption">MOVE WITHOUT PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">MOVE WITH EASE</p><ul class="cue-list"><li>Arm circles and shoulder rolls — small, relaxed movements.</li><li>Gentle torso twists without forcing your range.</li><li>Shallow hip hinges and knee bends, only as comfortable.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">YOUR CORE ROUTINE</p><h2>5 machines · 3 × 10.</h2><p>Rest 45–60 sec between most sets, 60–90 sec on leg press, and 1.5–2 minutes between machines. Use a light, controlled pace.${esc(addOnMessage)}</p>${addOnChips ? `<div class="selected-exercise-chips">${addOnChips}</div>` : ""}<button class="text-button mobility-picker-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">↗</span></button></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✓</span><h2>You're ready.</h2><p>Choose a machine, check its setup, and move through one exercise at a time.</p><button class="button button-dark" data-next>Start with ${esc(activeWorkout.exercises[0].name)} <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>First time on a machine?</strong> Ask a gym instructor to show you the seat, pin and safe range.</p></div></aside></div>`;
+      return;
+    }
+    if (index < total - 1) {
+      renderExerciseStep(content, index, total);
+      enhanceRestTimer(content);
+      return;
+    }
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">COOL-DOWN · STEP ${total} OF ${total}</p><h1>Ease back out.</h1></div><p class="welcome-copy">Finish with a few gentle stretches, a drink of water, and a moment to notice how you feel.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">COOL-DOWN · ABOUT 5 MIN</span><span class="exercise-count"><strong>${String(total).padStart(2, "0")}</strong> / ${total}</span></div><h2>Leave some room to breathe.</h2><p class="exercise-load"><strong>Easy, comfortable stretches</strong></p><div class="exercise-demo">${renderMobilityDemo()}<span class="demo-caption">NO BOUNCING · NO PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">A QUIET FINISH</p><ul class="cue-list"><li>Choose a few gentle stretches for the muscles you used.</li><li>Hold only to a comfortable, gentle stretch; never pull or force a joint farther.</li><li>Drink some water. Your optional 20-minute walk home can be your cool-down.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">A NOTE ON TIMING</p><h2>You set the pace.</h2><p>Plan roughly 35–40 minutes for the session in the gym; allow 50–60 minutes if setup and rests take longer. A slower pace is completely fine.</p></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✳</span><h2>That's your session.</h2><p>Check off any stretches you did, then save your visit to your history.</p><button class="button button-dark" data-finish>Finish &amp; save <span aria-hidden="true">✓</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Drink water and wipe down machines</strong> before you leave. Take care on the walk home.</p></div></aside></div>`;
+  }
+
+  function renderExerciseStep(content, index, total) {
+    const exerciseIndex = index - 2;
+    const exercise = activeWorkout.exercises[exerciseIndex];
+    const setCount = getSetCount(exercise);
+    const targetReps = getTargetReps(exercise);
+    const rows = activeWorkout.sets[exercise.name] || Array.from({ length: setCount }, () => ({ reps: Number(targetReps), rir: 2, done: false }));
+    activeWorkout.sets[exercise.name] = rows;
+    const rest = exercise.rest || (exerciseIndex === 2 ? "60–90 sec between sets" : "45–60 sec between sets");
+    const equipment = exercise.category || exercise.machine;
+    const formReminder = exercise.category ? "Use a comfortable range; ask an instructor if setup is unfamiliar." : "Selector pin secure, hydration nearby, wipe the machine after.";
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">STRENGTH · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetReps)} comfortable reps. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetReps)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p></div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels"><span>SET</span><span>REPS</span><span>REPS LEFT</span><span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label><input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+  }
+
+  function enhanceRestTimer(content) {
+    const timerCard = content.querySelector(".timer-card");
+    const startButton = timerCard && timerCard.querySelector("[data-timer]");
+    if (!startButton) return;
+    const select = document.createElement("select");
+    select.id = "timer-duration";
+    select.setAttribute("aria-label", "Rest timer duration");
+    [["45", "45 sec"], ["60", "1 min"], ["90", "1 min 30 sec"], ["120", "2 min"]].forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      if (value === "60") option.selected = true;
+      select.append(option);
+    });
+    timerCard.insertBefore(select, startButton);
+    startButton.textContent = "Start";
+    timerRemaining = 60;
+  }
+
+  function svgStart(label) {
+    return `<svg class="demo-svg" viewBox="0 0 240 170" role="img" aria-label="${esc(label)} posture demonstration">`;
+  }
+
+  function exerciseSvgStart(label) {
+    return `<svg class="demo-svg demo-svg-exercise" viewBox="0 0 320 190" role="img" aria-label="${esc(label)} movement demonstration">`;
+  }
+
+  function renderDemoGuide(action, direction) {
+    const arrows = {
+      down: { path: "M276 56v28", head: "M269 77l7 8 7-8" },
+      right: { path: "M238 71h39", head: "M270 64l8 7-8 7" },
+      left: { path: "M278 71h-39", head: "M246 64l-8 7 8 7" },
+      up: { path: "M276 83c9-29-24-42-40-18", head: "M235 58l-2 10 10-3" }
+    }[direction];
+    const [lineOne, lineTwo, jointCue] = action.split("|");
+    return `<g class="demo-guide" aria-hidden="true">
+      <text class="demo-guide-kicker" x="232" y="39">START</text>
+      <path class="demo-guide-path" d="${arrows.path}"/>
+      <path class="demo-guide-head" d="${arrows.head}"/>
+      <text class="demo-guide-action" x="232" y="111">${esc(lineOne)}</text>
+      <text class="demo-guide-action" x="232" y="126">${esc(lineTwo)}</text>
+      <text class="demo-guide-return" x="232" y="149">RETURN SLOWLY</text>
+      <text class="demo-guide-joint" x="232" y="163">${esc(jointCue)}</text>
+    </g>`;
+  }
+
+  function renderCardioDemo(session) {
+    if (session === "A") {
+      return `${svgStart("Person using an elliptical trainer")}
+        <path class="machine" d="M99 143h82m-66 0 15-28 15 28m-15-28-4-31m5 31 30-7m-31 6-26 19m2-45 3 48m-8 5a8 8 0 1 0 16 0 8 8 0 1 0-16 0m47 0a8 8 0 1 0 16 0 8 8 0 1 0-16 0m-49-57 14-13m34 0 12 13"/>
+        <circle class="head" cx="141" cy="51" r="8"/><path class="person moving" d="m139 61-9 28 17 20m-17-20-20 16m30-13 19-17m-30 14 12 28m-10-56 13 4m-13-4-9 3"/>
+      </svg>`;
+    }
+    return `${svgStart("Person walking at an easy pace on a flat treadmill")}
+      <path class="machine" d="M52 132h124l-13 11H62zm20-8 10-49h74l12 49m-91-49-8-10h86l8 10M91 125l8-47m49 47-9-47"/>
+      <circle class="head" cx="120" cy="47" r="8"/><path class="person moving" d="m118 58-5 30 14 20m-14-20-19 13m19-13 20-12m-20 22-9 25m13-15 20 16m-28-65 13 3m-13-3-7 3"/>
+    </svg>`;
+  }
+
+  function renderMobilityDemo() {
+    return `${svgStart("Simple illustration of a person doing a gentle warm-up")}
+      <path class="machine-light" d="M30 143h180"/>
+      <circle class="head" cx="120" cy="44" r="9"/><path class="person moving" d="m120 55-2 36m1-24-31-23m31 23 30-25m-31 49-21 26m21-26 19 27m-32-37-22-12m53 13 24-12"/>
+    </svg>`;
+  }
+
+  function renderExerciseDemo(kind) {
+    const labels = {
+      pulldown: ["Pull bar|to chest|SHOULDERS DOWN", "Lat pulldown: sit tall, pull the bar toward the upper chest, then return it slowly.", "down"],
+      chest: ["Press|forward|ELBOWS SOFT", "Chest press: keep the back supported and press the handles forward without locking the elbows.", "right"],
+      leg: ["Press|platform away|KNEES TRACK TOES", "Leg press: keep the back supported, knees tracking with toes, and press the platform away without locking knees.", "right"],
+      row: ["Pull|to ribs|SHOULDERS EASY", "Seated row: sit tall, pull the handles toward the torso, then extend the arms slowly.", "left"],
+      curl: ["Curl|up gently|ELBOWS BY SIDES", "Bicep curl: keep upper arms steady, curl the handles toward the shoulders, then lower slowly.", "up"],
+      "leg-curl": ["Curl heels|back gently|HIPS STAY DOWN", "Seated leg curl: keep your back supported, curl your heels down and back, then return slowly.", "up"],
+      shoulder: ["Press|up gently|NO SHOULDER SHRUG", "Seated shoulder press: press upward in a comfortable range, then lower the handles slowly.", "up"],
+      pressdown: ["Press|down gently|ELBOWS BY SIDES", "Cable triceps pressdown: keep elbows comfortably near your sides, press down, then return slowly.", "down"],
+      "dumbbell-curl": ["Curl weights|toward shoulders|ELBOWS STILL", "Standing dumbbell curl: keep elbows near your sides, curl without swinging, then lower slowly.", "up"],
+      "goblet-squat": ["Sit hips|back & down|KNEES FOLLOW TOES", "Goblet squat to a bench: sit your hips back toward the bench, then stand smoothly with feet planted.", "down"],
+      "floor-press": ["Press weights|up gently|SHOULDERS COMFORTABLE", "Dumbbell floor press: press up without locking elbows, then lower until upper arms lightly touch the floor.", "up"],
+      "leg-extension": ["Straighten leg|then lower|NO KNEE SNAP", "Leg extension: straighten your knee in a comfortable range without snapping it, then lower the pad slowly.", "up"],
+      "pec-deck": ["Bring handles|together gently|ELBOWS SOFT", "Pec deck chest fly: bring the handles together with soft elbows, then return slowly without stretching into discomfort.", "left"],
+      "hip-abductor": ["Move knees|out gently|HIPS COMFORTABLE", "Hip abductor machine: move your knees outward a small amount, then return slowly without rocking.", "right"],
+      "lateral-raise": ["Raise arms|out to sides|ELBOWS SOFT", "Dumbbell lateral raise: lift very light weights out to the sides below shoulder height, then lower slowly.", "up"],
+      "supported-row": ["Pull weight|toward your hip|HIPS STAY LEVEL", "Bench-supported dumbbell row: keep your back long, row the weight toward your hip without twisting, then lower slowly.", "up"],
+      "romanian-deadlift": ["Hips back|then stand tall|HIPS MOVE BACK", "Dumbbell Romanian deadlift: hinge at the hips with a long back, weights close to the legs, then stand smoothly.", "down"]
+    }[kind];
+    const start = exerciseSvgStart(labels[1]);
+    const floor = `<path class="demo-machine" d="M36 164h178"/>`;
+    const body = `<circle class="demo-head" cx="124" cy="48" r="9"/><path class="demo-torso" d="M115 60q9-6 18 0l6 45q-14 8-29 0z"/><path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>`;
+    const machineBase = `<path class="demo-machine" d="M51 164h158m-18 0V73m-128 91V105m0 0h58m-35 22h44"/><path class="demo-pad" d="M89 126h47m-43-4v8m39-8v8"/>`;
+    if (kind === "pulldown") {
+      return `${start}${floor}${machineBase}<path class="demo-machine" d="M179 74V26h-65"/><circle class="demo-pulley" cx="114" cy="27" r="5"/>${body}
+        <g class="demo-moving demo-pulldown"><path class="demo-machine-light" d="M114 31v5"/><path class="demo-active" d="M91 36h46"/><path class="demo-limb" d="m113 66-14-19-8-11m36 30 15-19 4-11"/><circle class="demo-joint" cx="99" cy="47" r="4"/><circle class="demo-joint" cx="145" cy="47" r="4"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "chest") {
+      return `${start}${floor}<path class="demo-machine" d="M55 164h150M77 164v-63m0 63h64m-59-58h60"/><path class="demo-pad" d="M95 117h45m-3-7v30"/><circle class="demo-head" cx="123" cy="65" r="9"/>
+        <path class="demo-torso" d="M114 77q10-6 19 0l7 31q-12 9-27 2z"/><path class="demo-pants" d="m115 109-8 23-12 3m36-25 12 20 17 1"/>
+        <path class="demo-machine-light" d="M159 83h38"/>
+        <g class="demo-moving demo-press"><path class="demo-limb" d="m132 83 18 4 18 1"/><circle class="demo-joint" cx="150" cy="87" r="4"/><path class="demo-active" d="M167 75v25m-8-18h16m-8 18h-8"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "leg") {
+      return `${start}${floor}<path class="demo-machine" d="M50 164h165m-14 0-23-76m-56 76V121m0 0 44-28m-44 28-23-10"/><path class="demo-pad" d="M91 115l38-25m-40 29 5 7m37-33 5 7"/><circle class="demo-head" cx="73" cy="88" r="9"/>
+        <path class="demo-torso" d="M80 96q8-7 15-1l28 22-8 10-28-13z"/><path class="demo-pants" d="m114 120 29-19 14-9m-45 29 18 12 17-8"/>
+        <g class="demo-moving demo-leg-press"><path class="demo-active" d="M175 66v52m-9-46h18m-18 40h18"/><path class="demo-person" d="m122 121 32-27 17 1"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "row") {
+      return `${start}${floor}${machineBase}<path class="demo-machine" d="M179 73v46m0-45h16"/><circle class="demo-head" cx="125" cy="62" r="9"/>
+        <path class="demo-torso" d="M116 74q9-6 18 0l6 31q-13 8-29 0z"/><path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
+        <g class="demo-moving demo-row"><path class="demo-limb" d="m132 82 22 9 14 8m-52-17-8 18-2 17"/><circle class="demo-joint" cx="154" cy="91" r="4"/><path class="demo-active" d="M169 99h13m-8-6 8 6-8 6"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "leg-curl") {
+      return `${start}${floor}<path class="demo-machine" d="M47 164h163m-129 0v-43h62v43m0-39 24-22m-83 18h61"/><path class="demo-pad" d="M82 116h59m-56-5v10m52-10v10"/>
+        <circle class="demo-head" cx="106" cy="59" r="9"/><path class="demo-torso" d="M98 71q9-6 18 0l12 34-28 9-12-29z"/><path class="demo-pants" d="m99 111 42 4 14 22m-55-27-9 28-8 2"/>
+        <g class="demo-moving demo-leg-curl"><path class="demo-limb" d="m141 115 24 16"/><circle class="demo-joint" cx="141" cy="115" r="4"/><path class="demo-pad" d="m160 128 9 8-5 5-9-8z"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "shoulder") {
+      return `${start}${floor}<path class="demo-machine" d="M48 164h161m-126 0V93m0 71h76m-74-58h73m-65-5v43"/><path class="demo-pad" d="M94 111h47m-43-5v10m39-10v10"/>
+        <circle class="demo-head" cx="119" cy="56" r="9"/><path class="demo-torso" d="M110 68q9-6 18 0l8 40-28 0-7-32z"/><path class="demo-pants" d="m108 107-8 26-10 3m32-29 9 25 12 3"/>
+        <g class="demo-moving demo-shoulder"><path class="demo-limb" d="m111 78-13-8-1-21m28 29 14-8 1-21"/><path class="demo-active" d="M92 48h11v-8m19 8h11v-8"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "pressdown") {
+      return `${start}${floor}<path class="demo-machine" d="M53 164h158m-25 0V44h-34m32-1a6 6 0 1 0 12 0"/><path class="demo-machine-light" d="M174 49v26"/>
+        <circle class="demo-head" cx="117" cy="58" r="9"/><path class="demo-torso" d="M108 70q9-6 18 0l8 42-29 0-7-34z"/><path class="demo-pants" d="m106 111-8 25-10 2m31-27 9 24 12 2"/>
+        <g class="demo-moving demo-pressdown"><path class="demo-limb" d="m111 78 24 13 25 1m-45-14 20 18 25-3"/><circle class="demo-joint" cx="135" cy="91" r="4"/><path class="demo-active" d="M159 93v22m-6-5 6 6 6-6"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "dumbbell-curl") {
+      return `${start}${floor}<path class="demo-machine" d="M52 164h158"/><circle class="demo-head" cx="124" cy="49" r="9"/>
+        <path class="demo-torso" d="M115 61q9-6 18 0l6 43q-14 8-29 0z"/><path class="demo-pants" d="m112 104-9 24-14 3m39-27 8 22 15 1"/>
+        <g class="demo-moving demo-dumbbell-curl"><path class="demo-limb" d="m114 76 16 15 14 1"/><circle class="demo-joint" cx="130" cy="91" r="4"/><path class="demo-limb" d="m144 92v-10m-5 1h10m-10 7h10"/></g>
+        <path class="demo-limb" d="m132 76 8 15 14 1"/><path class="demo-active" d="M151 87h9m-4-5v10"/>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "goblet-squat") {
+      return `${start}${floor}<path class="demo-machine" d="M61 164h119m6 0v-35h32v35"/><circle class="demo-head" cx="123" cy="52" r="9"/>
+        <g class="demo-moving demo-goblet"><path class="demo-torso" d="M114 64q9-6 18 0l6 39q-14 8-29 0z"/><path class="demo-pants" d="m111 102-5 27-16 5m48-32 10 25 16 2"/><path class="demo-active" d="M119 77h14m-12-3v12m10-12v12"/></g>
+        <path class="demo-limb" d="m115 72-16 18m33-18 17 18"/><circle class="demo-joint" cx="99" cy="90" r="4"/><circle class="demo-joint" cx="149" cy="90" r="4"/>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "floor-press") {
+      return `${start}${floor}<path class="demo-machine" d="M48 147h174"/><path class="demo-pad" d="M73 135h94"/>
+        <circle class="demo-head" cx="70" cy="122" r="8"/><path class="demo-torso" d="M80 119h65v16H80z"/><path class="demo-pants" d="M145 123h40l12 10h-50z"/>
+        <g class="demo-moving demo-floor-press"><path class="demo-limb" d="M101 120V89m29 31V89"/><circle class="demo-joint" cx="101" cy="120" r="4"/><circle class="demo-joint" cx="130" cy="120" r="4"/><path class="demo-active" d="M94 89h14m-7-7v14m22-7h14m-7-7v14"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "leg-extension") {
+      return `${start}${floor}<path class="demo-machine" d="M48 164h162m-125 0v-44h74v44m-74-43h76"/><path class="demo-pad" d="M89 116h54m-51-5v10m48-10v10"/>
+        <circle class="demo-head" cx="103" cy="61" r="9"/><path class="demo-torso" d="M95 73q9-6 18 0l17 35-27 8-16-30z"/><path class="demo-pants" d="m100 114 43 2"/>
+        <g class="demo-moving demo-leg-extension"><path class="demo-limb" d="m143 116 25 24"/><circle class="demo-joint" cx="143" cy="116" r="4"/><path class="demo-pad" d="m164 137 10 5-3 6-10-5z"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "pec-deck") {
+      return `${start}${floor}<path class="demo-machine" d="M45 164h168m-18 0V83m-132 81V83m0 0h24m85 0h23"/><path class="demo-pad" d="M111 111h27m-23-5v10m19-10v10"/>
+        <circle class="demo-head" cx="124" cy="53" r="9"/><path class="demo-torso" d="M115 65q9-6 18 0l7 43h-32z"/><path class="demo-pants" d="m108 108-8 27-9 2m34-29 9 27 10 2"/>
+        <g class="demo-moving demo-pec-deck"><path class="demo-limb" d="m114 77-24 5-17 14m28-16-23 6-17 14m63-23 24 5 17 14m-28-16 23 6 17 14"/><circle class="demo-joint" cx="90" cy="82" r="4"/><circle class="demo-joint" cx="158" cy="82" r="4"/><path class="demo-active" d="M73 96h-9m9-7v18m102-11h9m-9-7v18"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "hip-abductor") {
+      return `${start}${floor}<path class="demo-machine" d="M45 164h170m-135 0V94h93v70m-93-52h91"/><path class="demo-pad" d="M94 111h50m-46-5v10m42-10v10"/>
+        <circle class="demo-head" cx="120" cy="56" r="9"/><path class="demo-torso" d="M111 68q9-6 18 0l7 40h-31z"/><path class="demo-pants" d="m106 108-12 25-8 2m43-27 12 25 8 2"/>
+        <g class="demo-moving demo-hip-abductor"><path class="demo-limb" d="m112 105-18 25m27-25 18 25"/><circle class="demo-joint" cx="112" cy="105" r="4"/><circle class="demo-joint" cx="139" cy="105" r="4"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "lateral-raise") {
+      return `${start}${floor}<circle class="demo-head" cx="124" cy="48" r="9"/><path class="demo-torso" d="M115 60q9-6 18 0l6 45q-14 8-29 0z"/><path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
+        <g class="demo-moving demo-lateral-left"><path class="demo-limb" d="m115 76-16 22-16 7"/><path class="demo-active" d="m80 105-8 0m4-4v8"/></g>
+        <g class="demo-moving demo-lateral-right"><path class="demo-limb" d="m133 76 16 22 16 7"/><path class="demo-active" d="m166 105 8 0m-4-4v8"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "supported-row") {
+      return `${start}${floor}<path class="demo-machine" d="M146 164v-43h55v43m-55-27h55"/><path class="demo-pad" d="M148 118h50"/>
+        <circle class="demo-head" cx="95" cy="59" r="9"/><path class="demo-torso" d="M101 71q9-6 18 0l31 32-19 18-34-30z"/><path class="demo-pants" d="m130 118-10 23-14 2m28-23 21 20 17 0"/>
+        <path class="demo-limb" d="m108 79-19 25-8 17"/><g class="demo-moving demo-supported-row"><path class="demo-limb" d="m134 92 14 21 2 25"/><circle class="demo-joint" cx="148" cy="113" r="4"/><path class="demo-active" d="M145 137h14m-7-6v14"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    if (kind === "romanian-deadlift") {
+      return `${start}${floor}<path class="demo-pants" d="m113 104-9 28-14 3m41-31 10 26 15 2"/>
+        <g class="demo-moving demo-romanian-deadlift"><circle class="demo-head" cx="123" cy="47" r="9"/><path class="demo-torso" d="M114 59q9-6 18 0l6 45q-14 8-29 0z"/><path class="demo-limb" d="m116 75-8 25m22-25 7 25"/><path class="demo-active" d="M105 99v12m-5-7h10m20-5v12m-5-7h10"/></g>
+        ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+    }
+    return `${start}${floor}${machineBase}<circle class="demo-head" cx="124" cy="61" r="9"/>
+      <path class="demo-torso" d="M115 73q9-6 18 0l6 32q-14 8-29 0z"/><path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
+      <path class="demo-limb" d="m132 82 8 13"/><circle class="demo-joint" cx="140" cy="95" r="4"/>
+      <g class="demo-moving demo-curl"><path class="demo-limb" d="m140 95 18 19"/><path class="demo-active" d="M153 109h14m-7-7v14"/></g>
+      ${renderDemoGuide(labels[0], labels[2])}</svg>`;
+  }
+
+  function handleSetChange(event) {
+    if (event.target.id === "treadmill-incline" && activeWorkout) {
+      activeWorkout.treadmillIncline = Number(event.target.value);
+      const inclineValue = document.getElementById("incline-value");
+      if (inclineValue) inclineValue.textContent = `${Number(event.target.value)}%`;
+      return;
+    }
+    if (event.target.id === "timer-duration") {
+      if (!timerInterval) {
+        timerRemaining = Number(event.target.value) || 60;
+        const readout = document.getElementById("timer-readout");
+        if (readout) readout.textContent = `${String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:${String(timerRemaining % 60).padStart(2, "0")}`;
+      }
+      return;
+    }
+    if (event.target.matches("[data-controlled-exercise]") && activeWorkout) {
+      activeWorkout.controlled[event.target.dataset.controlledExercise] = event.target.checked;
+      return;
+    }
+    if (!activeWorkout || !event.target.matches("[data-set-field]")) return;
+    const exercise = getCurrentExercise();
+    if (!exercise) return;
+    const index = Number(event.target.dataset.setIndex);
+    const field = event.target.dataset.setField;
+    const sets = activeWorkout.sets[exercise.name];
+    if (!sets || !sets[index]) return;
+    if (field === "done") sets[index].done = event.target.checked;
+    else {
+      const value = Number(event.target.value);
+      sets[index][field] = Number.isFinite(value) && value >= 0 ? value : 0;
+    }
+    const count = document.querySelector(".sets-panel .exercise-count");
+    if (count) count.textContent = `${sets.filter((set) => set.done).length}/${getSetCount(exercise)} ✓`;
+  }
+
+  function nextStep() {
+    if (!activeWorkout) return;
+    activeWorkout.index = Math.min(activeWorkout.index + 1, activeWorkout.exercises.length + 2);
+    stopTimer();
+    renderWorkout();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function previousStep() {
+    if (!activeWorkout) return;
+    activeWorkout.index = Math.max(0, activeWorkout.index - 1);
+    stopTimer();
+    renderWorkout();
+  }
+
+  function finishWorkout() {
+    if (!activeWorkout) return;
+    activeWorkout.finished = true;
+    stopTimer();
+    renderWorkout();
+  }
+
+  function persistWorkout() {
+    if (!activeWorkout) return;
+    const exercises = activeWorkout.exercises.map((exercise) => ({
+      name: exercise.name,
+      controlled: Boolean(activeWorkout.controlled[exercise.name]),
+      sets: (activeWorkout.sets[exercise.name] || Array.from({ length: getSetCount(exercise) }, () => ({ reps: Number(getTargetReps(exercise)), rir: 0, done: false }))).map((set) => ({
+        reps: Number(set.reps) || 0,
+        rir: Number(set.rir) || 0,
+        done: Boolean(set.done)
+      }))
+    }));
+    const doneSets = exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
+    const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
+    const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
+    state.workouts.push({ date: new Date().toISOString(), session: activeWorkout.session, minutes, exercises, completedSets: doneSets });
+    state.workouts = state.workouts.slice(-200);
+    saveState();
+    activeWorkout = null;
+    renderAll();
+    showView("dashboard");
+    showToast(doneSets === totalSets ? "Session saved. You did it — take a moment to feel proud." : "Session saved. Every bit of movement counts.");
+  }
+
+  function startTimer(seconds) {
+    if (timerInterval) window.clearInterval(timerInterval);
+    timerInterval = null;
+    if (Number.isFinite(seconds)) timerRemaining = seconds;
+    const readout = document.getElementById("timer-readout");
+    if (!readout) return;
+    const button = document.querySelector("[data-timer]");
+    const update = () => {
+      const minutes = Math.floor(timerRemaining / 60);
+      const secs = timerRemaining % 60;
+      readout.textContent = `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    };
+    update();
+    if (button) button.textContent = "Pause";
+    timerInterval = window.setInterval(() => {
+      timerRemaining -= 1;
+      update();
+      if (timerRemaining <= 0) {
+        window.clearInterval(timerInterval);
+        timerInterval = null;
+        if (button) button.textContent = "Start";
+        showToast("Rest timer done — continue when you feel ready.");
+        if (navigator.vibrate) navigator.vibrate(150);
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) window.clearInterval(timerInterval);
+    timerInterval = null;
+    const selected = document.getElementById("timer-duration");
+    timerRemaining = Number(selected && selected.value) || 60;
+    const readout = document.getElementById("timer-readout");
+    if (readout) readout.textContent = `${String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:${String(timerRemaining % 60).padStart(2, "0")}`;
+    const button = document.querySelector("[data-timer]");
+    if (button) button.textContent = "Start";
+  }
+
+  function showToast(message) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    window.clearTimeout(toastTimeout);
+    toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 3200);
+  }
+
+  function openSettings() {
+    document.getElementById("goal-select").value = state.goal;
+    document.getElementById("goal-custom").value = state.customGoal;
+    document.getElementById("weekly-target").value = String(state.target);
+    document.getElementById("settings-dialog").showModal();
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("button");
+    if (!target) return;
+    if (target.dataset.view) {
+      showView(target.dataset.view);
+      return;
+    }
+    if (target.hasAttribute("data-open-exercise-picker")) {
+      renderExercisePicker();
+      document.getElementById("exercise-picker-dialog").showModal();
+      return;
+    }
+    if (target.dataset.libraryFilter) {
+      libraryFilter = target.dataset.libraryFilter;
+      applyLibrarySearch();
+      document.querySelectorAll("[data-library-filter]").forEach((button) => {
+        const selected = button.dataset.libraryFilter === libraryFilter;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      return;
+    }
+    if (target.dataset.toggleExercise) {
+      const id = target.dataset.toggleExercise;
+      const exists = state.addedExerciseIds.includes(id);
+      state.addedExerciseIds = exists ? state.addedExerciseIds.filter((exerciseId) => exerciseId !== id) : [...state.addedExerciseIds, id];
+      saveState();
+      renderAll();
+      showToast(exists ? "Removed from your sessions." : "Added to both sessions. You can change this anytime.");
+      return;
+    }
+    if (target.id === "open-settings" || target.id === "edit-goals") {
+      openSettings();
+      return;
+    }
+    if (target.id === "open-safety") {
+      document.getElementById("safety-dialog").showModal();
+      return;
+    }
+    if (target.id === "start-workout") {
+      startWorkout(getNextSession().session);
+      return;
+    }
+    if (target.dataset.target) {
+      state.target = Number(target.dataset.target) === 4 ? 4 : 3;
+      selectedPlanDay = getSchedule()[0];
+      saveState();
+      renderAll();
+      return;
+    }
+    if (target.dataset.planDay !== undefined) {
+      selectedPlanDay = Number(target.dataset.planDay);
+      renderPlan();
+      return;
+    }
+    if (target.dataset.startSession) {
+      startWorkout(target.dataset.startSession);
+      return;
+    }
+    if (target.dataset.next !== undefined) {
+      nextStep();
+      return;
+    }
+    if (target.dataset.prev !== undefined) {
+      previousStep();
+      return;
+    }
+    if (target.dataset.finish !== undefined) {
+      finishWorkout();
+      return;
+    }
+    if (target.dataset.completeWorkout !== undefined) {
+      persistWorkout();
+      return;
+    }
+    if (target.id === "save-workout-early") {
+      persistWorkout();
+      return;
+    }
+    if (target.dataset.timer !== undefined) {
+      if (timerInterval) {
+        window.clearInterval(timerInterval);
+        timerInterval = null;
+        target.textContent = "Resume";
+      } else {
+        const duration = timerRemaining > 0 ? timerRemaining : Number(document.getElementById("timer-duration") && document.getElementById("timer-duration").value) || Number(target.dataset.timer);
+        startTimer(duration);
+      }
+      return;
+    }
+    if (target.id === "exit-workout") {
+      const leave = window.confirm("Leave your current workout? Your checked sets won't be saved until you finish.");
+      if (leave) {
+        activeWorkout = null;
+        stopTimer();
+        showView("dashboard");
+      }
+    }
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target.id === "library-search") {
+      librarySearch = event.target.value;
+      applyLibrarySearch();
+      return;
+    }
+    handleSetChange(event);
+  });
+  document.addEventListener("change", (event) => {
+    if (event.target.matches("[data-picker-exercise]")) {
+      const id = event.target.dataset.pickerExercise;
+      state.addedExerciseIds = event.target.checked
+        ? [...new Set([...state.addedExerciseIds, id])]
+        : state.addedExerciseIds.filter((exerciseId) => exerciseId !== id);
+      saveState();
+      const option = event.target.closest(".picker-option");
+      option.classList.toggle("selected", event.target.checked);
+      option.querySelector(".picker-option-check").textContent = event.target.checked ? "✓" : "+";
+      const count = state.addedExerciseIds.length;
+      document.getElementById("picker-selected-count").textContent = `${count} ${count === 1 ? "movement" : "movements"} selected`;
+      renderDashboard();
+      renderPlan();
+      renderTracking();
+      renderLibrary();
+      if (activeWorkout && activeWorkout.index < 2) {
+        activeWorkout.exercises = getWorkoutExercises();
+        renderWorkout();
+      }
+      showToast(event.target.checked ? "Added to your sessions." : "Removed from your sessions.");
+      return;
+    }
+    handleSetChange(event);
+  });
+
+  document.getElementById("settings-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.goal = document.getElementById("goal-select").value;
+    state.customGoal = document.getElementById("goal-custom").value.trim().slice(0, 100);
+    state.target = Number(document.getElementById("weekly-target").value) === 4 ? 4 : 3;
+    selectedPlanDay = getSchedule()[0];
+    saveState();
+    document.getElementById("settings-dialog").close();
+    renderAll();
+    showToast("Your plan has been updated.");
+  });
+
+  document.getElementById("settings-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  document.getElementById("exercise-picker-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  document.getElementById("safety-dialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+
+  renderAll();
+})();

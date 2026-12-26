@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ef">
+    <meta name="description" content="A calm, practical beginner gym planner and workout tracker.">
+    <title>Form — your beginner gym companion</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Main navigation">
+        <button class="brand" data-view="dashboard" aria-label="Form home">
+          <span class="brand-mark" aria-hidden="true">f.</span>
+          <span>form<span class="brand-period">.</span></span>
+        </button>
+        <p class="side-label">YOUR SPACE</p>
+        <nav class="side-nav">
+          <button class="nav-link active" data-view="dashboard" aria-current="page"><span class="nav-icon" aria-hidden="true">◫</span> Overview</button>
+          <button class="nav-link" data-view="plan"><span class="nav-icon" aria-hidden="true">▦</span> Weekly plan</button>
+          <button class="nav-link" data-view="library"><span class="nav-icon" aria-hidden="true">⌕</span> Exercise library</button>
+          <button class="nav-link" data-view="tracking"><span class="nav-icon" aria-hidden="true">↗</span> Progress</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="side-note">
+            <span class="note-spark" aria-hidden="true">✳</span>
+            <p>Showing up is the whole first step.</p>
+            <span>One workout at a time.</span>
+          </div>
+          <button class="profile-button" id="open-settings">
+            <span class="avatar" aria-hidden="true">Y</span>
+            <span class="profile-copy"><strong>Your plan</strong><small>Personalize your week</small></span>
+            <span class="profile-chevron" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-brand" data-view="dashboard" aria-label="Form overview"><span class="brand-mark" aria-hidden="true">f.</span> form<span class="brand-period">.</span></button>
+          <div class="topbar-right">
+            <span class="today-label" id="today-label"></span>
+            <span class="streak-pill"><span aria-hidden="true">✳</span> Steady is strong</span>
+          </div>
+        </header>
+
+        <section class="view active" id="dashboard-view" aria-labelledby="welcome-title">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR JOURNEY, YOUR PACE</p>
+              <h1 id="welcome-title">A little stronger,<br><em>every time.</em></h1>
+              <p class="welcome-copy">A simple plan for finding your rhythm in the gym. No rush, no pressure — just you, showing up.</p>
+            </div>
+            <div class="week-stamp" aria-label="Your current week">
+              <span>YOUR FIRST</span><strong id="week-number">WEEK</strong><span>STARTS HERE</span>
+              <svg viewBox="0 0 110 18" aria-hidden="true"><path d="M2 9h94m0 0-7-7m7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="card next-card">
+              <div class="card-topline"><span class="eyebrow">UP NEXT</span><span class="live-dot" aria-hidden="true"></span><span class="micro-label" id="next-day-label">YOUR NEXT SESSION</span></div>
+              <div class="next-content">
+                <div class="next-copy">
+                  <span class="session-tag" id="next-session-tag">SESSION A · EASY START</span>
+                  <h2 id="next-title">Find your<br>starting stride.</h2>
+                  <p id="next-description">A comfortable elliptical warm-up, a few mobility moves, and five machines to get familiar with.</p>
+                  <div class="next-meta"><span><span aria-hidden="true">◷</span> <span id="next-duration">35–40 min core session</span></span><span><span aria-hidden="true">♧</span> Beginner friendly</span></div>
+                  <div class="next-actions">
+                    <button class="button button-dark" id="start-workout">Start this session <span aria-hidden="true">↗</span></button>
+                    <button class="button button-outline" data-open-exercise-picker>Choose exercises <span aria-hidden="true">☑</span></button>
+                  </div>
+                </div>
+                <div class="hero-illustration" aria-hidden="true">
+                  <div class="sun-disc"></div>
+                  <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+                  <svg class="hero-person" viewBox="0 0 240 260">
+                    <path d="M47 229c24-24 39-41 47-71l7-34 40-3 9 44c3 15 13 27 35 38l22 12-10 15-49-22c-14-6-24-19-30-34l-7-19-12 37c-4 13-14 25-26 35l-15 12H38z" fill="#d77e55"/>
+                    <path d="M97 117c-7-17-1-42 14-50 16-9 37 2 39 22 2 15-4 28-14 34l-18 7z" fill="#e9a47c"/>
+                    <path d="m99 118 33 2 10 34-40 8-11-17z" fill="#213e35"/>
+                    <path d="m122 153-14 45 18 5 18-43m-33 42-18 35m37-33 24 31" fill="none" stroke="#28493d" stroke-width="10" stroke-linecap="round"/>
+                    <path d="M98 116 78 146l-22 8m93-29 20 24 15 1" fill="none" stroke="#e9a47c" stroke-width="9" stroke-linecap="round"/>
+                    <path d="M51 231h-19m115 2 18 8" stroke="#213e35" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M113 70c2-20 27-23 39-8 8 11 2 25-1 29-1-12-9-17-15-16-9 1-13 9-22 9-8 0-12-7-10-14 2 4 5 5 9 0z" fill="#4a3329"/>
+                  </svg>
+                  <span class="illustration-caption">START WHERE YOU ARE</span>
+                  <span class="floating-spark spark-a">✳</span><span class="floating-spark spark-b">✳</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card week-card">
+              <div class="card-heading"><div><p class="eyebrow">YOUR RHYTHM</p><h2>This week</h2></div><button class="text-button" data-view="plan">See plan <span aria-hidden="true">→</span></button></div>
+              <div class="week-summary"><strong id="week-summary">3</strong><span>sessions<br>planned</span><span class="week-divider"></span><span class="week-tip">A rest day is<br>part of the plan.</span></div>
+              <div class="week-days" id="week-days"></div>
+              <p class="week-card-foot"><span aria-hidden="true">✳</span> Alternate elliptical and treadmill to ease in.</p>
+            </article>
+
+            <article class="card habit-card">
+              <div class="card-heading"><div><p class="eyebrow">SMALL WINS</p><h2>Your progress</h2></div><span class="habit-icon" aria-hidden="true">↗</span></div>
+              <div class="stats-row">
+                <div><strong id="sessions-count">0</strong><span id="sessions-label">sessions<br>completed</span></div>
+                <span class="stats-divider"></span>
+                <div><strong id="minutes-count">0<span class="stat-unit">m</span></strong><span>minutes<br>moving</span></div>
+                <span class="stats-divider"></span>
+                <div><strong id="goal-count">0<span class="stat-unit">/3</span></strong><span>this<br>week</span></div>
+              </div>
+              <div class="progress-track"><span id="weekly-progress"></span></div>
+              <div class="goal-foot"><span id="goal-message">Your first session is a win.</span><button class="text-button" data-view="tracking">Track progress <span aria-hidden="true">→</span></button></div>
+            </article>
+
+            <article class="card intention-card">
+              <div class="intention-art" aria-hidden="true"><span>✳</span><div class="art-swoop"></div><div class="art-circle"></div></div>
+              <div class="intention-copy"><p class="eyebrow">A GENTLE REMINDER</p><h2>Progress isn't<br>always a number.</h2><p>Learning a new machine, keeping your form steady, or simply making it through the door — it all counts.</p></div>
+            </article>
+          </div>
+
+          <div class="safety-strip">
+            <span class="safety-icon" aria-hidden="true">!</span>
+            <p><strong>Your safety comes first.</strong> Stop for sharp or pinching pain, numbness, dizziness, chest discomfort, unusual breathlessness, or a racing/irregular heartbeat. See the safety guide before you begin.</p>
+            <button class="text-button" id="open-safety">Safety guide <span aria-hidden="true">↗</span></button>
+          </div>
+          <footer class="page-footer"><span>FORM · YOUR BEGINNER GYM COMPANION</span><span>Built for real life, one session at a time.</span></footer>
+        </section>
+
+        <section class="view" id="plan-view" aria-labelledby="plan-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> A ROUTINE THAT FITS</p>
+            <h1 id="plan-title">Your week,<br><em>at your pace.</em></h1>
+            <p class="welcome-copy">Three steady sessions are plenty to begin. Add an optional fourth day only when you feel ready — recovery is part of getting stronger.</p>
+          </div>
+          <div class="plan-controls card">
+            <div><p class="eyebrow">YOUR WEEKLY TARGET</p><h2>How often feels right?</h2><p>Start with three non-consecutive days. Choose a day to see your session details.</p><button class="text-button plan-library-link" data-open-exercise-picker>Choose exercises for your sessions <span aria-hidden="true">↗</span></button></div>
+            <div class="target-switch" role="group" aria-label="Weekly target">
+              <button data-target="3" class="selected">3 days <small>Recommended start</small></button>
+              <button data-target="4">4 days <small>When you're comfortable</small></button>
+            </div>
+          </div>
+          <div class="plan-layout">
+            <div class="schedule-list card" id="schedule-list"></div>
+            <aside class="plan-aside">
+              <div class="card session-detail" id="plan-session-detail"></div>
+              <div class="card recovery-note"><span class="recovery-icon" aria-hidden="true">☼</span><div><p class="eyebrow">REST IS TRAINING</p><h3>Listen to your body.</h3><p>Feeling very sore? Skip the back-to-back session or take another rest day. Your plan can flex with you.</p></div></div>
+            </aside>
+          </div>
+          <div class="timing-note"><span aria-hidden="true">◷</span><p><strong>Time estimate:</strong> around 35–40 minutes for the five-machine core session; allow 50–60 minutes if setup, rests and a slower pace take longer. Optional add-ons need extra time. The gentle walk home (~20 minutes) is optional cool-down time.</p></div>
+          <footer class="page-footer"><span>FORM · YOUR BEGINNER GYM COMPANION</span><span>Built for real life, one session at a time.</span></footer>
+        </section>
+
+        <section class="view" id="tracking-view" aria-labelledby="tracking-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> LOOK HOW FAR YOU'VE COME</p>
+            <h1 id="tracking-title">Your progress,<br><em>your way.</em></h1>
+            <p class="welcome-copy">Every visit counts. Track your sessions and celebrate the little things you're learning along the way.</p>
+          </div>
+          <div class="tracking-stats" id="tracking-stats"></div>
+          <div class="tracking-layout">
+            <article class="card history-card"><div class="card-heading"><div><p class="eyebrow">SHOWING UP</p><h2>Session history</h2></div><span class="history-count" id="history-count">0 sessions</span></div><div id="history-list"></div></article>
+            <aside class="card progression-card"><p class="eyebrow">WHEN YOU'RE READY</p><h2>Small steps,<br>earned over time.</h2><p>Only think about increasing a machine's weight when all 3 sets of 10 feel controlled, with at least 2 reps left in the tank, for two consecutive sessions.</p><div class="progression-rule"><span aria-hidden="true">↑</span><span>Then try only the smallest available increment. Ask a gym instructor to check first — especially for the leg press.</span></div><div id="suggestions-list"></div></aside>
+          </div>
+          <div class="card goals-card"><div><p class="eyebrow">YOUR INTENTION</p><h2 id="goals-title">What brings you here?</h2><p id="goals-summary">Set a personal goal to keep your plan focused on what matters to you.</p></div><button class="button button-outline" id="edit-goals">Edit my goals <span aria-hidden="true">↗</span></button></div>
+          <footer class="page-footer"><span>FORM · YOUR BEGINNER GYM COMPANION</span><span>Your history stays on this device.</span></footer>
+        </section>
+
+        <section class="view" id="library-view" aria-labelledby="library-title">
+          <div class="page-heading library-heading">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> EXPLORE AT YOUR OWN PACE</p>
+            <h1 id="library-title">More ways<br><em>to get moving.</em></h1>
+            <p class="welcome-copy">Browse popular machines and dumbbell movements found in many UK gyms, with clear start-and-move demos. These are optional add-ons; your original five-exercise plan stays the same.</p>
+          </div>
+          <div class="library-toolbar card">
+            <label class="library-search" for="library-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="library-search" type="search" placeholder="Search machines, dumbbells, or a movement" autocomplete="off">
+            </label>
+            <div class="library-filters" role="group" aria-label="Filter exercises by equipment">
+              <button class="selected" data-library-filter="all" aria-pressed="true">All movements</button>
+              <button data-library-filter="Machines" aria-pressed="false">Machines</button>
+              <button data-library-filter="Free weights" aria-pressed="false">Free weights</button>
+            </div>
+          </div>
+          <div class="library-status"><span id="library-result-count">12 movements</span><span id="selected-exercise-count">None added to your sessions</span></div>
+          <div class="library-grid" id="library-grid"></div>
+          <div class="library-empty card" id="library-empty" hidden><span aria-hidden="true">⌕</span><strong>No movements match that search.</strong><p>Try a different word or switch the equipment filter.</p></div>
+          <div class="safety-strip library-safety">
+            <span class="safety-icon" aria-hidden="true">!</span>
+            <p><strong>New to this equipment?</strong> Ask a gym instructor to demonstrate the setup first. Start with a light, comfortable load; no extra weight is required to make progress.</p>
+            <span class="library-safety-note">Optional add-ons use 2 sets of 8. Choose just one or two to keep your session manageable.</span>
+          </div>
+          <footer class="page-footer"><span>FORM · YOUR BEGINNER GYM COMPANION</span><span>Curiosity counts as progress.</span></footer>
+        </section>
+
+        <section class="view workout-view" id="workout-view" aria-labelledby="workout-title">
+          <div class="workout-top">
+            <button class="back-button" id="exit-workout"><span aria-hidden="true">←</span> Back to overview</button>
+            <button class="text-button save-early-button" id="save-workout-early">End &amp; save <span aria-hidden="true">✓</span></button>
+            <span class="workout-session-chip" id="workout-session-chip">SESSION A</span>
+          </div>
+          <div id="workout-content"></div>
+          <footer class="page-footer"><span>FORM · YOUR BEGINNER GYM COMPANION</span><span>Take your time. You are doing great.</span></footer>
+        </section>
+      </main>
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <button class="active" data-view="dashboard"><span aria-hidden="true">◫</span>Overview</button>
+        <button data-view="plan"><span aria-hidden="true">▦</span>Plan</button>
+        <button data-view="library"><span aria-hidden="true">⌕</span>Explore</button>
+        <button data-view="tracking"><span aria-hidden="true">↗</span>Progress</button>
+      </nav>
+    </div>
+
+    <dialog id="exercise-picker-dialog" class="app-dialog exercise-picker-dialog" aria-labelledby="exercise-picker-title">
+      <form method="dialog">
+        <button class="dialog-close" aria-label="Close exercise selection">×</button>
+        <p class="eyebrow">PERSONALIZE YOUR ROUTINE</p>
+        <h2 id="exercise-picker-title">Choose your exercises.</h2>
+        <p class="dialog-intro">The five core machines are always included. Select optional movements individually; your choices are saved and added to each session. Start with one or two.</p>
+        <div class="picker-summary"><span>OPTIONAL MOVEMENTS</span><strong id="picker-selected-count">0 selected</strong></div>
+        <div id="exercise-picker-options" class="picker-options"></div>
+        <p class="picker-footnote">Each optional movement adds 2 sets of 8. Keep elbows, knees, shoulders and hips comfortable and natural—never pull a joint into position or force a stretch. Ask an instructor to show unfamiliar equipment.</p>
+        <button class="button button-dark dialog-submit" value="close">Done <span aria-hidden="true">✓</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog" class="app-dialog">
+      <form method="dialog" id="settings-form">
+        <button class="dialog-close" aria-label="Close settings">×</button>
+        <p class="eyebrow">YOUR PLAN, YOUR WAY</p>
+        <h2>Make it yours.</h2>
+        <p class="dialog-intro">Choose a weekly rhythm and a reason that feels meaningful to you.</p>
+        <label class="field-label" for="goal-select">What would you like to focus on?</label>
+        <select id="goal-select" name="goal">
+          <option value="feel">Feel more energetic</option>
+          <option value="strength">Build everyday strength</option>
+          <option value="confidence">Feel more confident at the gym</option>
+          <option value="routine">Create a routine for myself</option>
+          <option value="custom">My own personal goal</option>
+        </select>
+        <label class="field-label" for="goal-custom">A note to yourself <span>(optional)</span></label>
+        <input id="goal-custom" name="customGoal" maxlength="100" placeholder="e.g. Feel good in my own body">
+        <label class="field-label" for="weekly-target">Weekly target</label>
+        <select id="weekly-target" name="target"><option value="3">3 days — recommended to start</option><option value="4">4 days — when I'm comfortable</option></select>
+        <button class="button button-dark dialog-submit" type="submit">Save my plan <span aria-hidden="true">↗</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="safety-dialog" class="app-dialog safety-dialog">
+      <form method="dialog">
+        <button class="dialog-close" aria-label="Close safety guide">×</button>
+        <p class="eyebrow">BEFORE YOU BEGIN</p>
+        <h2>Look after you.</h2>
+        <p class="dialog-intro">This app is a workout companion, not medical advice. If you have heart disease, high blood pressure, diabetes, asthma, joint problems, or another health concern, check with a clinician before starting a new exercise routine. Keep elbows, knees, shoulders and hips comfortable and naturally aligned; never pull a joint into position or force its range.</p>
+        <div class="safety-item"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop and seek help</strong> for chest pain or pressure, fainting or dizziness, unusual shortness of breath, or a racing/irregular heartbeat. For severe symptoms, call emergency services.</p></div>
+        <div class="safety-item"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop that movement</strong> if you feel sharp/pinching pain, painful clicking, numbness or tingling. Ask a gym instructor to help check your form and machine setup.</p></div>
+        <div class="safety-item"><span class="safety-icon" aria-hidden="true">✓</span><p><strong>Before each machine:</strong> confirm the selector pin is secure, begin with a comfortable load, breathe continuously, and wipe equipment after use. Hydrate as needed.</p></div>
+        <button class="button button-dark dialog-submit" value="close">Got it <span aria-hidden="true">↗</span></button>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
