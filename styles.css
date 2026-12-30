@@ -604,7 +604,56 @@ h1 em { color: var(--orange); font-weight: 400; }
 }
 
 .demo-caption { position: absolute; right: 12px; bottom: 9px; color: #728374; font-size: 7px; font-weight: 700; letter-spacing: .8px; }
-.demo-caption { position: absolute; right: 12px; bottom: 9px; color: #728374; font-size: 7px; font-weight: 700; letter-spacing: .8px; }
+
+/* Phase chips flash the working and easing phase in time with the movement */
+.demo-phase rect { stroke-width: 0; }
+.demo-phase text { font-family: "DM Sans", sans-serif; font-size: 7.2px; font-weight: 800; letter-spacing: .7px; }
+.demo-phase-effort rect { fill: #3f6b4e; }
+.demo-phase-effort text { fill: #fffefa; }
+.demo-phase-effort { animation: demo-phase-effort 4.8s ease-in-out infinite; }
+@keyframes demo-phase-effort {
+  0%, 12% { opacity: 0; }
+  17%, 50% { opacity: 1; }
+  58%, 100% { opacity: 0; }
+}
+.demo-phase-return rect { fill: #e9dcc3; }
+.demo-phase-return text { fill: #7a6a4d; }
+.demo-phase-return { opacity: 0; animation: demo-phase-return 4.8s ease-in-out infinite; }
+@keyframes demo-phase-return {
+  0%, 50% { opacity: 0; }
+  58%, 73% { opacity: 1; }
+  81%, 100% { opacity: 0; }
+}
+
+/* Slow-motion control doubles every animation inside its SVG */
+.demo-slow-toggle { cursor: pointer; outline: none; }
+.demo-slow-toggle rect { fill: #fffefa; stroke: #b9c9b6; stroke-width: 1.4; }
+.demo-slow-toggle text { fill: #607065; font-family: "DM Sans", sans-serif; font-size: 6.6px; font-weight: 800; letter-spacing: .6px; }
+.demo-slow-toggle:focus-visible rect { stroke: #3f6b4e; stroke-width: 2.2; }
+.demo-slow-toggle[aria-pressed="true"] rect { fill: #dcead9; stroke: #6f9a76; }
+.demo-slow-toggle[aria-pressed="true"] text { fill: #2f5a3d; }
+.demo-svg.demo-slow * { animation-duration: 9.6s !important; }
+
+/* Cable machines: cables, guide rods and the selectorized weight stack */
+.demo-cable { fill: none; stroke: #718b73; stroke-width: 1.8; }
+.demo-stack-rods { stroke-width: 2; }
+.demo-stack-plate { fill: #9db3a0; stroke: #5f7a64; stroke-width: 1; }
+.demo-stack-active { fill: #dca473; stroke: #b47a50; }
+.demo-stack-cap { fill: #5f7a64; }
+path.demo-stack-plate { fill: none; stroke-width: 5; stroke-linecap: round; }
+
+/* Faint ghost limb shows where the movement starts or travels */
+.demo-ghost { fill: none; stroke: #d6815b; opacity: .16; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Cardio: treadmill belt scrolls and elliptical pedals sweep in opposite phase */
+.demo-belt { stroke-dasharray: 7 6; animation: demo-belt .8s linear infinite; }
+@keyframes demo-belt { to { stroke-dashoffset: 13; } }
+.demo-pedal { animation: demo-pedal 2.4s ease-in-out infinite; }
+.demo-pedal-b { animation-delay: -1.2s; }
+@keyframes demo-pedal {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
 .form-cues { margin-top: 17px; }
 .form-cues .eyebrow { margin-bottom: 10px; }
 .cue-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -1183,3 +1232,8 @@ html[data-theme="dark"] .demo-caption,
 html[data-theme="dark"] .demo-guide-kicker,
 html[data-theme="dark"] .demo-guide-return { fill: var(--muted); color: var(--muted); }
 html[data-theme="dark"] .demo-guide-action { fill: var(--ink); }
+html[data-theme="dark"] .demo-slow-toggle rect { fill: #23302a; stroke: #4a5d50; }
+html[data-theme="dark"] .demo-slow-toggle text { fill: var(--muted); }
+html[data-theme="dark"] .demo-slow-toggle[aria-pressed="true"] rect { fill: #2e4436; stroke: #7fae87; }
+html[data-theme="dark"] .demo-slow-toggle[aria-pressed="true"] text { fill: #bcd9c1; }
+html[data-theme="dark"] .demo-ghost { opacity: .22; }

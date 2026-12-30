@@ -5,10 +5,69 @@ function svgStart(label) {
 }
 
 function exerciseSvgStart(label) {
-  return `<svg class="demo-svg demo-svg-exercise" viewBox="0 0 320 190" role="img" aria-label="${esc(label)} movement demonstration">`;
+  return `<svg class="demo-svg demo-svg-exercise" viewBox="0 0 320 190" role="img" aria-label="${esc(label)} movement demonstration">${slowToggle()}`;
 }
 
-function renderDemoGuide(action, direction) {
+/* Small keyboard-accessible control that halves playback speed for every demo animation. */
+function slowToggle() {
+  return `<g class="demo-slow-toggle" role="button" tabindex="0" aria-pressed="false" aria-label="Toggle slow motion playback" transform="translate(8,8)">
+    <rect width="56" height="17" rx="8.5"/>
+    <text class="demo-slow-label" x="28" y="11.5" text-anchor="middle">SLOW-MO</text>
+  </g>`;
+}
+
+const EFFORT_VERBS = {
+  pulldown: "PULL", chest: "PRESS", leg: "PRESS", row: "PULL", curl: "CURL",
+  "leg-curl": "CURL", shoulder: "PRESS", pressdown: "PRESS", "dumbbell-curl": "CURL",
+  "goblet-squat": "LOWER", "floor-press": "PRESS", "leg-extension": "EXTEND",
+  "pec-deck": "SQUEEZE", "hip-abductor": "OPEN", "lateral-raise": "LIFT",
+  "supported-row": "PULL", "romanian-deadlift": "HINGE", "kettlebell-deadlift": "HINGE",
+  "chair-squat": "STAND", "wall-pushup": "PRESS", "glute-bridge": "LIFT",
+  "bench-press": "PRESS", "bird-dog": "REACH", "calf-raise": "RISE",
+  "dead-bug": "REACH", "wall-hinge": "HINGE", "boxer-step": "STEP",
+  "boxer-jab": "JAB", "boxer-combo": "JAB & CROSS"
+};
+
+/* Phase chips flash the current movement phase in time with the 4.8s demo cycle. */
+function phaseChips(kind) {
+  const verb = EFFORT_VERBS[kind] || "MOVE";
+  return `<g class="demo-phase" aria-hidden="true">
+    <g class="demo-phase-effort">
+      <rect x="76" y="8" width="106" height="17" rx="8.5"/>
+      <text x="129" y="19.5" text-anchor="middle">${esc(verb)} &middot; 2s</text>
+    </g>
+    <g class="demo-phase-return">
+      <rect x="76" y="8" width="106" height="17" rx="8.5"/>
+      <text x="129" y="19.5" text-anchor="middle">EASE BACK &middot; 2-3s</text>
+    </g>
+  </g>`;
+}
+
+/* Selectorized weight stack: guide rods stay put while the selected plates ride the cable. */
+function weightStack({ cx = 269, bottom = 152, plates = 5, rise = 0, rodTop = 44 }) {
+  const width = 30;
+  const plateHeight = 6.5;
+  const gap = 0.8;
+  let plateMarkup = "";
+  for (let i = 0; i < plates; i += 1) {
+    const y = bottom - i * (plateHeight + gap);
+    const active = i === 0 ? " demo-stack-active" : "";
+    plateMarkup += `<rect class="demo-stack-plate${active}" x="${cx - width / 2}" y="${y}" width="${width}" height="${plateHeight}" rx="1.5"/>`;
+  }
+  const capY = bottom - plates * (plateHeight + gap);
+  return `<path class="demo-machine-light demo-stack-rods" d="M${cx - 11} ${rodTop}V158M${cx + 11} ${rodTop}V158"/>
+    <g class="demo-machine-move" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 0; --mach-ty-end: ${-rise};">
+      <rect class="demo-stack-cap" x="${cx - width / 2 - 2}" y="${capY - 3}" width="${width + 4}" height="3" rx="1"/>
+      ${plateMarkup}
+    </g>`;
+}
+
+/* Static cable run drawn behind the stack so exposed length reads as pulled cable. */
+function cable(d) {
+  return `<path class="demo-cable" d="${d}"/>`;
+}
+
+function renderDemoGuide(kind, action, direction) {
   const arrows = {
     down: { path: "M276 56v28", head: "M269 77l7 8 7-8", length: 30 },
     right: { path: "M238 71h39", head: "M270 64l8 7-8 7", length: 42 },
@@ -17,6 +76,7 @@ function renderDemoGuide(action, direction) {
   }[direction];
   const [lineOne, lineTwo, jointCue] = action.split("|");
   return `<g class="demo-guide" aria-hidden="true">
+    ${phaseChips(kind)}
     <text class="demo-guide-kicker" x="232" y="39">START</text>
     <path class="demo-guide-path" d="${arrows.path}" style="--guide-length: ${arrows.length};"/>
     <path class="demo-guide-head" d="${arrows.head}"/>
@@ -37,11 +97,16 @@ export function renderCardioDemo(session, location) {
   if (location !== "home" && session === "A") {
     return `${svgStart("Person using an elliptical trainer")}
       <path class="machine" d="M99 143h82m-66 0 15-28 15 28m-15-28-4-31m5 31 30-7m-31 6-26 19m2-45 3 48m-8 5a8 8 0 1 0 16 0 8 8 0 1 0-16 0m47 0a8 8 0 1 0 16 0 8 8 0 1 0-16 0m-49-57 14-13m34 0 12 13"/>
+      <!-- Pedals sweep in opposite phase so the stride reads clearly -->
+      <rect class="machine-light demo-pedal" x="130" y="130" width="20" height="4" rx="2"/>
+      <rect class="machine-light demo-pedal demo-pedal-b" x="98" y="130" width="20" height="4" rx="2"/>
       <circle class="head" cx="141" cy="51" r="8"/><path class="person moving demo-walk" d="m139 61-9 28 17 20m-17-20-20 16m30-13 19-17m-30 14 12 28m-10-56 13 4m-13-4-9 3"/>
     </svg>`;
   }
   return `${svgStart("Person walking at an easy pace on a flat treadmill")}
     <path class="machine" d="M52 132h124l-13 11H62zm20-8 10-49h74l12 49m-91-49-8-10h86l8 10M91 125l8-47m49 47-9-47"/>
+    <!-- Dashed belt scrolls backward under the walker -->
+    <path class="machine-light demo-belt" d="M64 134h102"/>
     <circle class="head" cx="120" cy="47" r="8"/><path class="person moving demo-walk" d="m118 58-5 30 14 20m-14-20-19 13m19-13 20-12m-20 22-9 25m13-15 20 16m-28-65 13 3m-13-3-7 3"/>
   </svg>`;
 }
@@ -108,156 +173,158 @@ export function renderExerciseDemo(kind) {
 
   const start = exerciseSvgStart(labels[1]);
   const floor = `<path class="demo-machine" d="M36 164h178"/>`;
-  const guide = renderDemoGuide(labels[0], labels[2]);
+  const guide = renderDemoGuide(kind, labels[0], labels[2]);
 
   // ============ MACHINE EXERCISES ============
 
   if (kind === "pulldown") {
-    // Lat pulldown: shoulder adduction + elbow flexion, weight stack moves down
-    // Shoulder at (114, 66), Elbow at (99, 47) start -> (99, 72) end
+    // Lat pulldown: seated, pull the bar down to the upper chest while the stack rises.
+    // Arm solved with two-bone IK so hands stay on the bar: shoulder (118,66),
+    // elbow (140,67) -> hand (150,50) start; hand ends on the bar at (150,76).
     return `${start}${floor}
-      <path class="demo-machine" d="M51 164h158m-18 0V73m-128 91V105m0 0h58m-35 22h44"/>
-      <path class="demo-pad" d="M89 126h47m-43-4v8m39-8v8"/>
-      <path class="demo-machine" d="M179 74V26h-65"/>
-      <circle class="demo-pulley demo-machine-move" cx="114" cy="27" r="5" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 0; --mach-ty-end: 25;"/>
-      <circle class="demo-head" cx="124" cy="48" r="9"/>
-      <path class="demo-torso" d="M115 60q9-6 18 0l6 45q-14 8-29 0z"/>
-      <path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
-      <!-- Left arm: shoulder (114,66) -> elbow (99,47) -> wrist -->
-      <g transform-origin="114 66">
-        <path class="demo-limb demo-joint-rotate" d="M114 66 L99 47" style="--joint-angle-start: -25deg; --joint-angle-end: -65deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="99" cy="47" r="4"/>
+      <path class="demo-machine" d="M246 164V28h46v136M112 164v-40"/>
+      <path class="demo-machine-light" d="M258 40v118m22-118v118"/>
+      ${cable("M150 52 L150 38 Q150 33 155 33 L264 33 Q269 33 269 38 L269 150")}
+      ${weightStack({ cx: 269, bottom: 152, plates: 5, rise: 26 })}
+      <circle class="demo-pulley" cx="150" cy="35" r="4"/>
+      <circle class="demo-pulley" cx="269" cy="35" r="5"/>
+      <path class="demo-pad" d="M96 124h36m-32-4v8"/>
+      <path class="demo-machine-light" d="M144 104v14"/>
+      <circle class="demo-head" cx="118" cy="50" r="9"/>
+      <path class="demo-torso" d="M110 62q8-6 16 0l6 52q-13 7-28 0z"/>
+      <path class="demo-pants" d="m120 116 30-4"/>
+      <path class="demo-limb" d="M150 112 L153 148h9"/>
+      <!-- Ghost shows the starting arm pose -->
+      <path class="demo-ghost" d="M118 66 L140 67 L150 50"/>
+      <g transform-origin="118 66">
+        <path class="demo-limb demo-joint-rotate" d="M118 66 L140 67" style="--joint-angle-start: 0deg; --joint-angle-end: 49deg;"/>
+        <circle class="demo-joint demo-joint-highlight" cx="140" cy="67" r="4"/>
+        <g transform-origin="140 67">
+          <path class="demo-limb demo-joint-rotate" d="M140 67 L150 50" style="--joint-angle-start: 0deg; --joint-angle-end: -12deg;"/>
+          <circle class="demo-joint" cx="150" cy="50" r="3.5"/>
+        </g>
       </g>
-      <g transform-origin="99 47">
-        <path class="demo-limb demo-joint-rotate" d="M99 47 L85 28" style="--joint-angle-start: 20deg; --joint-angle-end: -40deg;"/>
-      </g>
-      <!-- Right arm: shoulder (145,66) -> elbow (145,47) -> wrist -->
-      <g transform-origin="145 66">
-        <path class="demo-limb demo-joint-rotate" d="M145 66 L145 47" style="--joint-angle-start: -25deg; --joint-angle-end: -65deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="145" cy="47" r="4"/>
-      </g>
-      <g transform-origin="145 47">
-        <path class="demo-limb demo-joint-rotate" d="M145 47 L159 28" style="--joint-angle-start: -20deg; --joint-angle-end: 40deg;"/>
-      </g>
-      <!-- Bar connecting hands -->
-      <path class="demo-machine-light demo-machine-move" d="M85 28 L159 28" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 0; --mach-ty-end: 25;"/>
+      <path class="demo-machine-light demo-machine-move" d="M130 50 Q150 56 170 50" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 0; --mach-ty-end: 26;"/>
       ${guide}</svg>`;
   }
 
   if (kind === "chest") {
-    // Chest press: horizontal shoulder flexion + elbow extension
-    // Shoulders at (114, 83) and (150, 83), elbows start bent ~90deg, extend forward
+    // Seated chest press: press the handles away while the stack rises.
+    // Arm IK: shoulder (114,68), elbow (126,89), hand (146,76) start -> (160,76) end.
     return `${start}${floor}
-      <path class="demo-machine" d="M55 164h150M77 164v-63m0 63h64m-59-58h60"/>
-      <path class="demo-pad" d="M95 117h45m-3-7v30"/>
-      <circle class="demo-head" cx="123" cy="65" r="9"/>
-      <path class="demo-torso" d="M114 77q10-6 19 0l7 31q-12 9-27 2z"/>
-      <path class="demo-pants" d="m115 109-8 23-12 3m36-25 12 20 17 1"/>
-      <path class="demo-machine-light" d="M159 83h38"/>
-      <!-- Left arm: shoulder (114,83) -> elbow (132,87) -> hand -->
-      <g transform-origin="114 83">
-        <path class="demo-limb demo-joint-rotate" d="M114 83 L132 87" style="--joint-angle-start: 15deg; --joint-angle-end: 0deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="132" cy="87" r="4"/>
+      <path class="demo-machine" d="M246 164V28h46v136M112 164v-42"/>
+      <path class="demo-machine-light" d="M258 40v118m22-118v118"/>
+      ${cable("M146 70 L146 38 Q146 33 151 33 L264 33 Q269 33 269 38 L269 150")}
+      ${weightStack({ cx: 269, bottom: 152, plates: 5, rise: 14 })}
+      <circle class="demo-pulley" cx="146" cy="35" r="4"/>
+      <circle class="demo-pulley" cx="269" cy="35" r="5"/>
+      <path class="demo-pad" d="M96 122h34m-30-4v8"/>
+      <path class="demo-pad" d="M102 72v44"/>
+      <circle class="demo-head" cx="112" cy="50" r="9"/>
+      <path class="demo-torso" d="M106 62q8-6 16 0l4 50q-12 7-24 0z"/>
+      <path class="demo-pants" d="m112 114 26 2"/>
+      <path class="demo-limb" d="M138 116 L142 150h9"/>
+      <path class="demo-ghost" d="M114 68 L126 89 L146 76"/>
+      <g transform-origin="114 68">
+        <path class="demo-limb demo-joint-rotate" d="M114 68 L126 89" style="--joint-angle-start: 0deg; --joint-angle-end: -37deg;"/>
+        <circle class="demo-joint demo-joint-highlight" cx="126" cy="89" r="4"/>
+        <g transform-origin="126 89">
+          <path class="demo-limb demo-joint-rotate" d="M126 89 L146 76" style="--joint-angle-start: 0deg; --joint-angle-end: 66deg;"/>
+          <circle class="demo-joint" cx="146" cy="76" r="3.5"/>
+        </g>
       </g>
-      <g transform-origin="132 87">
-        <path class="demo-limb demo-joint-rotate" d="M132 87 L150 85" style="--joint-angle-start: -80deg; --joint-angle-end: 0deg;"/>
-      </g>
-      <!-- Right arm: shoulder (150,83) -> elbow (168,87) -> hand -->
-      <g transform-origin="150 83">
-        <path class="demo-limb demo-joint-rotate" d="M150 83 L168 87" style="--joint-angle-start: 15deg; --joint-angle-end: 0deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="168" cy="87" r="4"/>
-      </g>
-      <g transform-origin="168 87">
-        <path class="demo-limb demo-joint-rotate" d="M168 87 L186 85" style="--joint-angle-start: -80deg; --joint-angle-end: 0deg;"/>
-      </g>
-      <!-- Handles move forward -->
-      <path class="demo-machine-move" d="M150 85 L186 85" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 25; --mach-ty-end: 0;"/>
+      <!-- Handle carriage slides forward on its rail -->
+      <path class="demo-machine-light" d="M140 62h44"/>
+      <path class="demo-machine-light demo-machine-move" d="M146 66v18" stroke-width="5" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 14; --mach-ty-end: 0;"/>
       ${guide}</svg>`;
   }
 
   if (kind === "leg") {
-    // Leg press: hip extension + knee extension, platform moves away
-    // Hips at (73, 108), knees at (108, 121), ankles at (143, 108)
+    // 45-degree leg press: reclined, knees bend down and the weighted sled slides
+    // up the rails. Hip (96,126), knee (128,102), ankle (140,138); sled travels
+    // (12,-16) along the rails while the knee straightens.
     return `${start}${floor}
-      <path class="demo-machine" d="M50 164h165m-14 0-23-76m-56 76V121m0 0 44-28m-44 28-23-10"/>
-      <path class="demo-pad" d="M91 115l38-25m-40 29 5 7m37-33 5 7"/>
-      <circle class="demo-head" cx="73" cy="88" r="9"/>
-      <path class="demo-torso" d="M80 96q8-7 15-1l28 22-8 10-28-13z"/>
-      <path class="demo-pants" d="m114 120 29-19 14-9m-45 29 18 12 17-8"/>
-      <!-- Platform moves -->
-      <path class="demo-machine-move" d="M122 121 L154 94" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 14; --mach-ty-end: -8;"/>
-      <!-- Left leg: hip (114,120) -> knee (122,121) -> ankle -->
-      <g transform-origin="114 120">
-        <path class="demo-limb demo-joint-rotate" d="M114 120 L122 121" style="--joint-angle-start: 10deg; --joint-angle-end: -15deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="122" cy="121" r="4"/>
+      <path class="demo-machine" d="M236 66 244 72M100 164v-30M66 164h70"/>
+      <path class="demo-machine-light demo-rail" d="M156 160 236 66M164 166 244 72"/>
+      <path class="demo-pad" d="M72 130 90 90"/>
+      <path class="demo-pad" d="M84 130h26"/>
+      <circle class="demo-head" cx="78" cy="88" r="9"/>
+      <path class="demo-torso" d="M80 92q9-5 15 2l12 30-13 5-14-29z"/>
+      <!-- Sled: footplate plus stacked plates, slides along the rails -->
+      <g class="demo-machine-move" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 12; --mach-ty-end: -16;">
+        <path class="demo-machine" d="M122 125 158 151" stroke-width="6"/>
+        <path class="demo-stack-plate" d="M139 117 160 133"/>
+        <path class="demo-stack-plate" d="M147 106 169 122"/>
+        <path class="demo-stack-plate" d="M156 95 177 110"/>
       </g>
-      <g transform-origin="122 121">
-        <path class="demo-limb demo-knee-flex" d="M122 121 L138 108" style="--knee-angle-start: 70deg; --knee-angle-end: 15deg;"/>
-      </g>
-      <!-- Right leg: hip (139,118) -> knee (147,119) -> ankle -->
-      <g transform-origin="139 118">
-        <path class="demo-limb demo-joint-rotate" d="M139 118 L147 119" style="--joint-angle-start: 10deg; --joint-angle-end: -15deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="147" cy="119" r="4"/>
-      </g>
-      <g transform-origin="147 119">
-        <path class="demo-limb demo-knee-flex" d="M147 119 L163 106" style="--knee-angle-start: 70deg; --knee-angle-end: 15deg;"/>
+      <!-- Ghost shows the extended end pose the foot travels toward -->
+      <path class="demo-ghost" d="M96 126 L123 97 L152 122"/>
+      <g transform-origin="96 126">
+        <path class="demo-pants demo-joint-rotate" d="M96 126 L128 102" style="--joint-angle-start: 0deg; --joint-angle-end: -10deg;"/>
+        <circle class="demo-joint demo-joint-highlight" cx="128" cy="102" r="4"/>
+        <g transform-origin="128 102">
+          <path class="demo-limb demo-joint-rotate" d="M128 102 L140 138" style="--joint-angle-start: 0deg; --joint-angle-end: -20deg;"/>
+          <circle class="demo-joint" cx="140" cy="138" r="3.5"/>
+          <path class="demo-limb" d="M136 141l9-4"/>
+        </g>
       </g>
       ${guide}</svg>`;
   }
 
   if (kind === "row") {
-    // Seated row: scapular retraction + shoulder extension + elbow flexion
-    // Shoulders at (116, 82) and (140, 82), elbows pull back
+    // Seated low-pulley row: feet on the plate, pull the handle to the ribs
+    // while the stack rises. Arm IK: shoulder (122,70), elbow (135,88),
+    // hand (152,100) start -> hand ends tucked at (138,96).
     return `${start}${floor}
-      <path class="demo-machine" d="M51 164h158m-18 0V73m-128 91V105m0 0h58m-35 22h44"/>
-      <path class="demo-pad" d="M89 126h47m-43-4v8m39-8v8"/>
-      <path class="demo-machine" d="M179 73v46m0-45h16"/>
-      <circle class="demo-head" cx="125" cy="62" r="9"/>
-      <path class="demo-torso" d="M116 74q9-6 18 0l6 31q-13 8-29 0z"/>
-      <path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
-      <!-- Left arm: scapula retracts, shoulder extends, elbow flexes -->
-      <g transform-origin="116 82">
-        <path class="demo-limb demo-scapular" d="M116 82 L132 82" style="--scap-tx-start: 0; --scap-tx-end: -8;"/>
-        <path class="demo-limb demo-joint-rotate" d="M132 82 L132 95" style="--joint-angle-start: -20deg; --joint-angle-end: -50deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="132" cy="95" r="4"/>
+      <path class="demo-machine" d="M246 164V56h46v108M112 164v-38"/>
+      <path class="demo-machine-light" d="M258 66v92m22-92v92"/>
+      ${cable("M152 100 Q212 138 262 146 Q269 148 269 141 L269 96")}
+      ${weightStack({ cx: 269, bottom: 152, plates: 5, rise: 14, rodTop: 66 })}
+      <circle class="demo-pulley" cx="269" cy="150" r="5"/>
+      <path class="demo-pad" d="M96 126h34m-30-4v8"/>
+      <path class="demo-pad" d="M158 118v36"/>
+      <circle class="demo-head" cx="118" cy="52" r="9"/>
+      <path class="demo-torso" d="M110 64q8-6 16 0l6 52q-13 7-28 0z"/>
+      <path class="demo-pants" d="m118 118 28-2"/>
+      <path class="demo-limb" d="M146 116 L150 150"/>
+      <path class="demo-ghost" d="M122 70 L135 88 L152 100"/>
+      <g transform-origin="122 70">
+        <path class="demo-limb demo-joint-rotate" d="M122 70 L135 88" style="--joint-angle-start: 0deg; --joint-angle-end: 48deg;"/>
+        <circle class="demo-joint demo-joint-highlight" cx="135" cy="88" r="4"/>
+        <g transform-origin="135 88">
+          <path class="demo-limb demo-joint-rotate" d="M135 88 L152 100" style="--joint-angle-start: 0deg; --joint-angle-end: -71deg;"/>
+          <circle class="demo-joint" cx="152" cy="100" r="3.5"/>
+        </g>
       </g>
-      <g transform-origin="132 95">
-        <path class="demo-limb demo-joint-rotate" d="M132 95 L118 102" style="--joint-angle-start: 60deg; --joint-angle-end: 20deg;"/>
-      </g>
-      <!-- Right arm -->
-      <g transform-origin="140 82">
-        <path class="demo-limb demo-scapular" d="M140 82 L156 82" style="--scap-tx-start: 0; --scap-tx-end: -8;"/>
-        <path class="demo-limb demo-joint-rotate" d="M156 82 L156 95" style="--joint-angle-start: -20deg; --joint-angle-end: -50deg;"/>
-        <circle class="demo-joint demo-joint-highlight" cx="156" cy="95" r="4"/>
-      </g>
-      <g transform-origin="156 95">
-        <path class="demo-limb demo-joint-rotate" d="M156 95 L170 102" style="--joint-angle-start: 60deg; --joint-angle-end: 20deg;"/>
-      </g>
-      <!-- Handles -->
-      <path class="demo-machine-move" d="M118 102 L170 102" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: -24; --mach-ty-end: 0;"/>
+      <path class="demo-machine-light demo-machine-move" d="M152 94v12" stroke-width="5" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: -14; --mach-ty-end: 0;"/>
       ${guide}</svg>`;
   }
 
   if (kind === "curl") {
-    // Machine bicep curl: elbow flexion only, upper arms fixed
-    // Elbows at (124, 95), wrists curl up
+    // Bicep curl machine: upper arm stays pinned, forearm curls the pad up
+    // and the cable lifts the stack. Elbow (120,92) fixed; hand (148,88)
+    // rises to (127,65); pad follows the hand (-21,-23).
     return `${start}${floor}
-      <path class="demo-machine" d="M51 164h158m-18 0V73m-128 91V105m0 0h58m-35 22h44"/>
-      <path class="demo-pad" d="M89 126h47m-43-4v8m39-8v8"/>
-      <circle class="demo-head" cx="124" cy="61" r="9"/>
-      <path class="demo-torso" d="M115 73q9-6 18 0l6 32q-14 8-29 0z"/>
-      <path class="demo-pants" d="m112 105-9 23-14 3m39-26 8 22 15 1"/>
-      <path class="demo-limb" d="m132 82 8 13"/>
-      <circle class="demo-joint" cx="140" cy="95" r="4"/>
-      <!-- Forearms rotate at elbows (124, 95) and (150, 95) -->
-      <g transform-origin="124 95">
-        <path class="demo-limb demo-joint-rotate" d="M124 95 L124 115" style="--joint-angle-start: 0deg; --joint-angle-end: -55deg;"/>
+      <path class="demo-machine" d="M246 164V28h46v136M112 164v-38"/>
+      <path class="demo-machine-light" d="M258 40v118m22-118v118"/>
+      ${cable("M148 86 L148 38 Q148 33 153 33 L264 33 Q269 33 269 38 L269 150")}
+      ${weightStack({ cx: 269, bottom: 152, plates: 5, rise: 24 })}
+      <circle class="demo-pulley" cx="148" cy="35" r="4"/>
+      <circle class="demo-pulley" cx="269" cy="35" r="5"/>
+      <path class="demo-pad" d="M94 126h34m-30-4v8"/>
+      <circle class="demo-head" cx="116" cy="50" r="9"/>
+      <path class="demo-torso" d="M108 62q8-6 16 0l6 54q-13 7-28 0z"/>
+      <path class="demo-pants" d="m116 118 26-2"/>
+      <path class="demo-limb" d="M142 116 L146 150h9"/>
+      <!-- Upper arm stays fixed against the body -->
+      <path class="demo-limb" d="M118 64 L120 92"/>
+      <circle class="demo-joint" cx="120" cy="92" r="4"/>
+      <path class="demo-ghost" d="M120 92 L148 88"/>
+      <g transform-origin="120 92">
+        <path class="demo-limb demo-joint-rotate" d="M120 92 L148 88" style="--joint-angle-start: 0deg; --joint-angle-end: -67deg;"/>
+        <circle class="demo-joint demo-joint-highlight" cx="148" cy="88" r="3.5"/>
       </g>
-      <g transform-origin="150 95">
-        <path class="demo-limb demo-joint-rotate" d="M150 95 L150 115" style="--joint-angle-start: 0deg; --joint-angle-end: -55deg;"/>
-      </g>
-      <!-- Handles -->
-      <path class="demo-machine-move" d="M124 115 L150 115" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: 0; --mach-ty-end: -20;"/>
+      <path class="demo-pad demo-machine-move" d="M138 93h22" style="--mach-tx-start: 0; --mach-ty-start: 0; --mach-tx-end: -21; --mach-ty-end: -23;"/>
       ${guide}</svg>`;
   }
 
