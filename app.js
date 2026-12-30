@@ -3,7 +3,7 @@ import * as appData from "./src/data/app-data.js";
 import { APP_VERSION, RELEASE_HISTORY } from "./src/data/release-history.js";
 import { formatDate, formatDateTime, formatTimestamp, getUserTimeZone, toDateKey } from "./src/lib/date-time.js";
 import { escapeHtml as esc } from "./src/lib/html.js";
-import { renderCardioDemo, renderMobilityDemo, renderExerciseDemo } from "./src/ui/exercise-demos.js";
+import { renderCardioDemo, renderMobilityDemo, renderExerciseDemo, initDemoEngine } from "./src/ui/exercise-demos.js";
 import { createFeedbackRepository } from "./src/services/feedback-repository.js";
 import { ANY_AREA_ID, FEEDBACK_SECTIONS, GENERAL_ELEMENT_LABEL, formatFeedbackLocation } from "./src/data/feedback-sections.js";
 import { createProgressRepository } from "./src/services/progress-repository.js";
@@ -70,7 +70,7 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
         });
       }, { rootMargin: "120px 0px" });
     }
-    document.querySelectorAll(".hero-person, .demo-svg, .chart-bar, .demo-guide-path").forEach((element) => {
+    document.querySelectorAll(".hero-person, .chart-bar, .demo-guide-path").forEach((element) => {
       animationObserver.observe(element);
     });
   }
@@ -1594,25 +1594,8 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     void saveState(true).then((saved) => showToast(saved ? "Workout history cleared." : "History cleared here, but the change could not sync."));
   }
 
-  // Slow-motion toggle inside exercise demos (delegated so re-renders keep working)
-  document.addEventListener("click", (event) => {
-    const toggle = event.target.closest(".demo-slow-toggle");
-    if (!toggle) return;
-    const svg = toggle.closest("svg");
-    if (!svg) return;
-    const on = svg.classList.toggle("demo-slow");
-    toggle.setAttribute("aria-pressed", String(on));
-    const label = toggle.querySelector(".demo-slow-label");
-    if (label) label.textContent = on ? "SLOW ON" : "SLOW-MO";
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const toggle = event.target.closest ? event.target.closest(".demo-slow-toggle") : null;
-    if (!toggle) return;
-    event.preventDefault();
-    toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  // Slow-motion toggles are owned by the demo rig engine (src/ui/demo-rig.js).
+  initDemoEngine();
 
   document.addEventListener("click", (event) => {
     const target = event.target.closest("button");
