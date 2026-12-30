@@ -1,4 +1,4 @@
-import { captchaConfig, configurationError, supabase } from "./auth.js";
+import { captchaConfig, configurationError, supabase, supabaseInitialization } from "./auth.js";
 import * as appData from "./src/data/app-data.js";
 import { APP_VERSION, RELEASE_HISTORY } from "./src/data/release-history.js";
 import { formatDate, formatDateTime, formatTimestamp, getUserTimeZone, toDateKey } from "./src/lib/date-time.js";
@@ -22,8 +22,8 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     SCHEDULE_3, SCHEDULE_4, FEEDBACK_PAGE_SIZE, FEEDBACK_STATUSES,
     FEEDBACK_CATEGORIES,
   } = appData;
-  const feedbackRepository = supabase ? createFeedbackRepository(supabase) : null;
-  const progressRepository = supabase ? createProgressRepository(supabase) : null;
+  let feedbackRepository = null;
+  let progressRepository = null;
   const systemThemeQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   let themePreference = "device";
   try {
@@ -56,6 +56,38 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     if (typeof systemThemeQuery.addEventListener === "function") systemThemeQuery.addEventListener("change", updateSystemTheme);
     else if (typeof systemThemeQuery.addListener === "function") systemThemeQuery.addListener(updateSystemTheme);
   }
+
+  let animationObserver = null;
+  let animationRefreshFrame = null;
+
+  function refreshAnimationVisibility() {
+    if (typeof window.IntersectionObserver !== "function") return;
+    if (!animationObserver) {
+      animationObserver = new window.IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle("animation-paused", !entry.isIntersecting);
+        });
+      }, { rootMargin: "120px 0px" });
+    }
+    document.querySelectorAll(".hero-person, .demo-svg, .chart-bar, .demo-guide-path").forEach((element) => {
+      animationObserver.observe(element);
+    });
+  }
+
+  function scheduleAnimationVisibilityRefresh() {
+    if (animationRefreshFrame !== null) return;
+    animationRefreshFrame = window.requestAnimationFrame(() => {
+      animationRefreshFrame = null;
+      refreshAnimationVisibility();
+    });
+  }
+
+  const appShell = document.getElementById("app-shell");
+  if (typeof window.MutationObserver === "function" && appShell) {
+    const animationMutations = new window.MutationObserver(scheduleAnimationVisibilityRefresh);
+    animationMutations.observe(appShell, { childList: true, subtree: true });
+  }
+  scheduleAnimationVisibilityRefresh();
 
   let state = createDefaultState();
   let currentUser = null;
@@ -270,6 +302,11 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
   }
 
   async function initializeAuthentication() {
+    await supabaseInitialization;
+    if (supabase) {
+      feedbackRepository = createFeedbackRepository(supabase);
+      progressRepository = createProgressRepository(supabase);
+    }
     const providerButtons = [...document.querySelectorAll("[data-auth-provider]")];
     const emailButton = document.getElementById("email-signin");
     const guestButton = document.getElementById("guest-signin");
@@ -1154,6 +1191,18 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     renderReleaseNotes();
   }
 
+  function renderView(name) {
+    renderHeader();
+    if (name === "dashboard") renderDashboard();
+    if (name === "plan") renderPlan();
+    if (name === "library") {
+      renderLibrary();
+      renderExercisePicker();
+    }
+    if (name === "tracking") renderTracking();
+    if (name === "feedback") renderFeedback();
+  }
+
   function showView(name) {
     if (activeWorkout && name !== "workout") {
       const leave = window.confirm("Leave your current workout? Your checked sets won't be saved until you finish.");
@@ -1171,7 +1220,7 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       }
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (name !== "workout") renderAll();
+    if (name !== "workout") renderView(name);
     if (name === "feedback") void loadFeedback(true);
   }
 

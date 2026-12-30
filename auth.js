@@ -6,24 +6,26 @@ const captchaConfig = Object.freeze({
 let supabase = null;
 let configurationError = null;
 
-if (config.supabaseUrl && config.supabaseAnonKey) {
-  try {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.121.0");
-    const url = new URL(config.supabaseUrl);
-    if (url.protocol !== "https:" && url.hostname !== "localhost") {
-      throw new Error("The authentication endpoint must use HTTPS.");
-    }
-
-    supabase = createClient(url.toString(), config.supabaseAnonKey, {
-      auth: {
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        persistSession: true
+const supabaseInitialization = config.supabaseUrl && config.supabaseAnonKey
+  ? import("https://esm.sh/@supabase/supabase-js@2.121.0")
+    .then(({ createClient }) => {
+      const url = new URL(config.supabaseUrl);
+      if (url.protocol !== "https:" && url.hostname !== "localhost") {
+        throw new Error("The authentication endpoint must use HTTPS.");
       }
-    });
-  } catch (error) {
-    configurationError = error;
-  }
-}
+      supabase = createClient(url.toString(), config.supabaseAnonKey, {
+        auth: {
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          persistSession: true
+        }
+      });
+      return supabase;
+    })
+    .catch((error) => {
+      configurationError = error;
+      return null;
+    })
+  : Promise.resolve(null);
 
-export { captchaConfig, configurationError, supabase };
+export { captchaConfig, configurationError, supabase, supabaseInitialization };
