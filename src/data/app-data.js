@@ -18,11 +18,11 @@ export const HEALTH_CONSIDERATIONS = [
   { id: "none", label: "None of these apply" }
 ];
 export const EXERCISES = [
-  { name: "Lat pulldown", load: "11 kg", machine: "Strength", cues: ["Set the thigh pad snugly; sit tall with feet flat.", "Take a comfortable overhand grip just wider than shoulder-width.", "Pull the bar toward your upper chest, elbows pointing down; don't lean back.", "Return the bar slowly until your arms are comfortably long."], breath: "Breathe out as you pull; breathe in as the bar returns. Keep the movement smooth — about 2 seconds each way.", demo: "pulldown" },
-  { name: "Chest press", load: "9 kg + half-step add-on", machine: "Strength", cues: ["Adjust the seat so the handles are around mid-chest height.", "Keep your back against the pad, feet flat and wrists straight.", "Press the handles forward without locking your elbows.", "Let the handles return slowly; keep a soft bend in your elbows."], breath: "Breathe out as you press; breathe in on the slow return. Keep shoulders relaxed.", demo: "chest" },
+  { name: "Lat pulldown", load: "11 kg", weightKg: 11, machine: "Strength", cues: ["Set the thigh pad snugly; sit tall with feet flat.", "Take a comfortable overhand grip just wider than shoulder-width.", "Pull the bar toward your upper chest, elbows pointing down; don't lean back.", "Return the bar slowly until your arms are comfortably long."], breath: "Breathe out as you pull; breathe in as the bar returns. Keep the movement smooth — about 2 seconds each way.", demo: "pulldown" },
+  { name: "Chest press", load: "9 kg + half-step add-on", weightKg: 9, machine: "Strength", cues: ["Adjust the seat so the handles are around mid-chest height.", "Keep your back against the pad, feet flat and wrists straight.", "Press the handles forward without locking your elbows.", "Let the handles return slowly; keep a soft bend in your elbows."], breath: "Breathe out as you press; breathe in on the slow return. Keep shoulders relaxed.", demo: "chest" },
   { name: "Leg press", load: "3rd weight down — confirm with an instructor", machine: "Strength", warning: true, cues: ["Ask a gym instructor to confirm the starting load and seat position.", "Place feet about hip-width apart on the platform; knees track in line with toes.", "Lower only as far as comfortable while keeping your lower back supported.", "Press through your feet without locking your knees at the top."], breath: "Breathe in as you lower; breathe out as you press. Rest 60–90 seconds between sets.", demo: "leg" },
-  { name: "Seated row", load: "9 kg · seat/pad setting 4 (confirm on machine)", machine: "Strength", warning: true, cues: ["Confirm the seat and pad setting on the machine — setting 4 may be the seat/pad pin, not the weight.", "Sit tall with feet supported; start with arms long and shoulders relaxed.", "Pull the handles toward your torso, guiding elbows back without shrugging.", "Return slowly; avoid rounding your back or rocking your body."], breath: "Breathe out as you pull; breathe in on the controlled return.", demo: "row" },
-  { name: "Bicep curl", load: "9 kg + half-step add-on", machine: "Strength", cues: ["Adjust the seat/pad so you can rest your upper arms comfortably.", "Sit upright with your back supported and grip the handles gently.", "Curl the handles toward your shoulders while keeping upper arms still.", "Lower slowly until your arms are almost straight, not locked."], breath: "Breathe out as you curl; breathe in as you lower. Keep your shoulders easy.", demo: "curl" }
+  { name: "Seated row", load: "9 kg · seat/pad setting 4 (confirm on machine)", weightKg: 9, machine: "Strength", warning: true, cues: ["Confirm the seat and pad setting on the machine — setting 4 may be the seat/pad pin, not the weight.", "Sit tall with feet supported; start with arms long and shoulders relaxed.", "Pull the handles toward your torso, guiding elbows back without shrugging.", "Return slowly; avoid rounding your back or rocking your body."], breath: "Breathe out as you pull; breathe in on the controlled return.", demo: "row" },
+  { name: "Bicep curl", load: "9 kg + half-step add-on", weightKg: 9, machine: "Strength", cues: ["Adjust the seat/pad so you can rest your upper arms comfortably.", "Sit upright with your back supported and grip the handles gently.", "Curl the handles toward your shoulders while keeping upper arms still.", "Lower slowly until your arms are almost straight, not locked."], breath: "Breathe out as you curl; breathe in as you lower. Keep your shoulders easy.", demo: "curl" }
 ];
 export const LIBRARY_EXERCISES = [
   { id: "seated-leg-curl", name: "Seated leg curl", category: "Machines", machine: "Pin-loaded machine", load: "Start with a light, comfortable setting", setCount: 2, repLabel: "8", rest: "45–60 sec between sets", demo: "leg-curl", cues: ["Adjust the seat and shin pad with an instructor; the pad should sit comfortably just above your ankles.", "Sit with your back against the support and knees aligned with the machine pivot.", "Curl your heels down and back smoothly without lifting your hips.", "Return slowly; use only a pain-free range and a light setting."] , breath: "Breathe out as you curl; breathe in on the slow return." },
@@ -71,9 +71,28 @@ export const LIBRARY_CATALOG = [
   ...ALL_LIBRARY_EXERCISES
 ];
 export const CARDIO = {
-  A: { name: "Elliptical", duration: "10 minutes", details: "Easy to moderate pace", cue: "Move at a comfortable pace where you can still talk. Keep the resistance easy while you get familiar with the machine." },
-  B: { name: "Treadmill walk", duration: "5 minutes", details: "Easy pace · start flat", cue: "Start at an easy walking pace and flat incline. One source mentions a 12% incline and another 2%; don't use either as a default — keep it flat and adjust only if comfortable." }
+  A: { name: "Elliptical", duration: "10 minutes", minutes: 10, pace: "Easy to moderate", distanceKm: null, details: "Easy to moderate pace", cue: "Move at a comfortable pace where you can still talk. Keep the resistance easy while you get familiar with the machine." },
+  B: { name: "Treadmill walk", duration: "5 minutes", minutes: 5, pace: "Easy walk · flat incline", distanceKm: null, details: "Easy pace · start flat", cue: "Start at an easy walking pace and flat incline. One source mentions a 12% incline and another 2%; don't use either as a default — keep it flat and adjust only if comfortable." }
 };
+
+/* Structured metrics used by library chips and workout logging.
+   Defaults come from the beginner source documents; unknown values stay
+   null instead of being invented. */
+export function exerciseWeightKg(exercise) {
+  if (!exercise || typeof exercise !== "object") return null;
+  if (typeof exercise.weightKg === "number" && Number.isFinite(exercise.weightKg)) return exercise.weightKg;
+  const match = /(\d+(?:\.\d+)?)\s*kg/i.exec(String(exercise.load || ""));
+  return match ? Number(match[1]) : null;
+}
+
+export function exerciseMetrics(exercise) {
+  if (!exercise || typeof exercise !== "object") return null;
+  const sets = Number.isFinite(exercise.setCount) ? exercise.setCount : 3;
+  const repMatch = /(\d+)/.exec(String(exercise.repLabel || ""));
+  const reps = repMatch ? Number(repMatch[1]) : 10;
+  const weightKg = exerciseWeightKg(exercise);
+  return { sets, reps, weightKg };
+}
 export const JOINT_SAFETY_COPY = "Keep elbows, knees, shoulders and hips comfortable and naturally aligned. Never pull a joint into position or force, twist or lock it; stop if you feel joint pain.";
 export const SCHEDULE_3 = [0, 2, 4];
 export const SCHEDULE_4 = [0, 1, 3, 5];

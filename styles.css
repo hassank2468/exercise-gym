@@ -177,6 +177,21 @@ h1 em { color: var(--orange); font-weight: 400; }
 .progress-track { height: 4px; overflow: hidden; border-radius: 4px; background: var(--soft); }
 .progress-track span { display: block; width: 0%; height: 100%; border-radius: inherit; background: var(--green); transition: width .4s ease; }
 .goal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 9px; }
+
+/* Weather card (src/services/weather.js + app.js wiring). */
+.weather-card { min-height: 178px; padding: 19px 21px 15px; }
+.weather-card .card-heading h2 { font-size: 21px; }
+.weather-icon { color: var(--orange); font-size: 21px; line-height: 1; }
+.weather-headline { margin: 4px 0 0; color: var(--ink); font-size: 10px; line-height: 1.55; }
+.weather-headline strong { color: var(--green); }
+.weather-detail { margin: 8px 0 0; color: var(--green); font-size: 10px; font-weight: 600; line-height: 1.5; }
+.weather-detail[data-guidance="outdoor"] { color: var(--green); }
+.weather-detail[data-guidance="indoor"] { color: var(--orange); }
+.weather-status { margin: 7px 0 0; color: var(--muted); font-size: 9px; min-height: 12px; }
+.weather-actions { margin-top: 11px; }
+.weather-privacy { margin: 9px 0 0; color: var(--muted); font-size: 8.5px; line-height: 1.45; }
+.button-small { min-height: 30px; padding: 6px 12px; font-size: 9px; }
+
 .intention-card { display: flex; min-height: 178px; align-items: center; overflow: hidden; padding: 15px 19px; background: var(--white); }
 .intention-art { position: relative; display: grid; width: 40%; height: 145px; flex: 0 0 40%; place-items: center; }
 .intention-art > span { position: relative; z-index: 1; color: var(--orange); font-size: 54px; }
@@ -414,22 +429,22 @@ h1 em { color: var(--orange); font-weight: 400; }
 .rig-machine { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .rig-machine-light { fill: none; stroke: var(--line); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .rig-pulley { fill: var(--soft); stroke: var(--muted); stroke-width: 2; }
-.rig-cable { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
 .rig-rod { fill: none; stroke: var(--line); stroke-width: 2; }
 .rig-plate { fill: var(--body); opacity: .85; }
 .rig-stack-cap { fill: var(--muted); }
 .rig-pad { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
-.rig-lever { fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
-.rig-carriage-body { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
-.rig-roller { fill: var(--green-soft); stroke: var(--green); stroke-width: 2; }
 .rig-flywheel { fill: var(--soft); stroke: var(--muted); stroke-width: 2.5; }
-.rig-crank .rig-rod { stroke: var(--muted); stroke-width: 3; }
-.rig-belt { stroke: var(--muted); stroke-width: 2; }
 
-.rig-person .rig-limb { fill: none; stroke: var(--green); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.rig-person .rig-limb { fill: none; stroke: var(--green); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .rig-person .rig-far { opacity: .45; }
-.rig-person .rig-torso { fill: none; stroke: var(--green); stroke-width: 7.5; stroke-linecap: round; }
-.rig-head { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 1.6; }
+.rig-person .rig-torso { fill: none; stroke: var(--green); stroke-width: 11.5; stroke-linecap: round; }
+/* Darker outline pass under each body segment: reads as a solid mannequin. */
+.rig-person .rig-limb-outline, .rig-person .rig-torso-outline { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.rig-person .rig-limb-outline { stroke-width: 9.5; }
+.rig-person .rig-torso-outline { stroke-width: 14; }
+.rig-hand { fill: var(--orange-soft); stroke: var(--ink); stroke-width: 1.1; }
+.rig-foot { fill: none; stroke: var(--green); stroke-width: 6; stroke-linecap: round; }
+.rig-head { fill: var(--orange-soft); stroke: var(--ink); stroke-width: 1.6; }
 .rig-bar { fill: none; stroke: var(--body); stroke-width: 3.4; stroke-linecap: round; }
 .rig-db .rig-db-bar { stroke: var(--body); stroke-width: 2.6; stroke-linecap: round; }
 .rig-db .rig-db-end { fill: var(--orange); }
@@ -477,6 +492,8 @@ h1 em { color: var(--orange); font-weight: 400; }
 .set-done { width: 19px; height: 19px; accent-color: var(--green); cursor: pointer; }
 .set-labels { display: grid; grid-template-columns: 44px 1fr 1fr 25px; gap: 6px; padding-bottom: 5px; color: var(--muted); font-size: 8.5px; }
 .set-labels span:nth-child(2), .set-labels span:nth-child(3) { text-align: center; }
+/* Weight tracking variant: a numeric load column appears when the exercise has a known load. */
+.set-labels.has-weight { grid-template-columns: 40px 1fr 1fr 46px 25px; }
 .controlled-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 11px; color: var(--green); font-size: 9px; line-height: 1.5; cursor: pointer; }
 .controlled-check input { flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--green); }
 .timer-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 17px; background: var(--soft); }

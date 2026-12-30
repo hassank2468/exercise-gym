@@ -138,18 +138,6 @@ const kbGlyph = `<g class="rig-db" data-rig="DB">
   <circle class="rig-db-end" cx="0" cy="3" r="6"/>
   <path class="rig-db-bar" d="M-4 -1a4.6 4.6 0 0 1 8 0"/></g>`;
 
-/* Cable machine dynamic elements (path + stack already in TOWER). */
-const CABLE_ELS = `<path class="rig-cable" data-rig="cable" d=""/>`;
-
-/* Lever: pivot post, rotating arm, weight horn plates that rise with work. */
-function leverEls(pivot, hornLen) {
-  return `<circle class="rig-pulley" cx="${pivot[0]}" cy="${pivot[1]}" r="4"/>
-    <line class="rig-lever" data-rig="lever" x1="0" y1="0" x2="0" y2="0"/>
-    <g class="rig-horn" data-rig="horn">
-      <line class="rig-rod" x1="0" y1="0" x2="0" y2="${hornLen}"/>
-      <rect class="rig-plate" x="-11" y="${hornLen}" width="22" height="6" rx="1.5"/>
-      <rect class="rig-plate" x="-11" y="${hornLen + 8}" width="22" height="6" rx="1.5"/></g>`;
-}
 
 /* ============================ scene table ============================ */
 /* Each scene: furniture, start/end pose, IK bend signs, and a machine spec
@@ -704,7 +692,27 @@ function mobilityPose(t) {
 /* ============================ SVG rendering ============================ */
 
 function lineAttrs(coords, cls, rig) {
-  return `<line class="${cls}" data-rig="${rig}" x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}"/>`;
+  const pos = `x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}"`;
+  if (cls.startsWith("rig-bar")) return `<line class="${cls}" data-rig="${rig}" ${pos}/>`;
+  // Body segments get a darker outline pass underneath the brand-green fill
+  // so the figure reads as a solid mannequin, not a stick figure.
+  const base = cls.split(" ")[0];
+  const far = cls.includes("rig-far") ? " rig-far" : "";
+  return `<line class="${base}-outline${far}" data-rig="${rig}o" ${pos}/><line class="${cls}" data-rig="${rig}" ${pos}/>`;
+}
+
+function handMarkup(person) {
+  const f = person.af2;
+  const n = person.an2;
+  return `<circle class="rig-hand rig-far" data-rig="handF" r="3.1" cx="${f[2]}" cy="${f[3]}"/>
+    <circle class="rig-hand" data-rig="handN" r="3.4" cx="${n[2]}" cy="${n[3]}"/>`;
+}
+
+function footMarkup(person) {
+  const f = person.lf2;
+  const n = person.ln2;
+  return `<line class="rig-foot rig-far" data-rig="footF" x1="${f[2]}" y1="${f[3]}" x2="${f[2] + 7.5}" y2="${f[3]}"/>
+    <line class="rig-foot" data-rig="footN" x1="${n[2]}" y1="${n[3]}" x2="${n[2] + 8.5}" y2="${n[3]}"/>`;
 }
 
 function personMarkup(kind) {
@@ -726,61 +734,23 @@ function personMarkup(kind) {
     ${lineAttrs(person.af2, "rig-limb rig-far", "af2")}
     ${lineAttrs(person.lf1, "rig-limb rig-far", "lf1")}
     ${lineAttrs(person.lf2, "rig-limb rig-far", "lf2")}
+    ${handMarkup(person)}
     ${lineAttrs(person.torso, "rig-torso", "torso")}
-    <circle class="rig-head" data-rig="head" cx="${person.head[0]}" cy="${person.head[1]}" r="8"/>
+    <circle class="rig-head" data-rig="head" cx="${person.head[0]}" cy="${person.head[1]}" r="8.5"/>
     ${lineAttrs(person.an1, "rig-limb", "an1")}
     ${lineAttrs(person.an2, "rig-limb", "an2")}
     ${lineAttrs(person.ln1, "rig-limb", "ln1")}
     ${lineAttrs(person.ln2, "rig-limb", "ln2")}
+    ${footMarkup(person)}
     ${extra}
   </g>`;
 }
 
 function machineMarkup(kind) {
-  const scene = SCENES[kind];
-  if (!scene) return "";
-  const { machine } = poseAt(kind, 0);
-  let out = "";
-  const spec = scene.machine;
-  if (spec && spec.kind === "cable") {
-    out += `<path class="rig-cable" data-rig="cable" d="${machine.cable}"/>`;
-  }
-  if (spec && spec.kind === "lever") {
-    out += leverEls(spec.pivot, (spec.horn && spec.horn[2]) || 30);
-    out = out.replace('data-rig="lever" x1="0" y1="0" x2="0" y2="0"',
-      `data-rig="lever" x1="${machine.lever[0]}" y1="${machine.lever[1]}" x2="${machine.lever[2]}" y2="${machine.lever[3]}"`);
-    out = out.replace('class="rig-horn" data-rig="horn"',
-      `class="rig-horn" data-rig="horn" transform="translate(${spec.pivot[0]} ${spec.pivot[1]})"`);
-  }
-  if (spec && spec.kind === "sled") {
-    const [sx, sy] = machine.sled;
-    out += `<g class="rig-sled" data-rig="sled" transform="translate(${sx} ${sy})">
-      <rect class="rig-pad" x="-4" y="-20" width="9" height="40" rx="3"/>
-      <line class="rig-rod" x1="2" y1="0" x2="16" y2="-14"/>
-      <rect class="rig-plate" x="10" y="-24" width="18" height="6" rx="1.5"/>
-      <rect class="rig-plate" x="10" y="-16" width="18" height="6" rx="1.5"/></g>`;
-  }
-  if (spec && spec.kind === "arc") {
-    out += leverEls(spec.leverPivot, 24);
-    out = out.replace('data-rig="lever" x1="0" y1="0" x2="0" y2="0"',
-      `data-rig="lever" x1="${machine.lever[0]}" y1="${machine.lever[1]}" x2="${machine.lever[2]}" y2="${machine.lever[3]}"`);
-    out = out.replace('class="rig-horn" data-rig="horn"',
-      `class="rig-horn" data-rig="horn" transform="translate(${spec.leverPivot[0]} ${spec.leverPivot[1]})"`);
-    const [fx, fy] = machine.arcFoot;
-    out += `<circle class="rig-roller" data-rig="roller" cx="${fx}" cy="${fy}" r="6"/>`;
-  }
-  if (spec && spec.kind === "carriage") {
-    const y = machine.carriageY;
-    const [x1, x2] = spec.railsX;
-    out += `<g class="rig-carriage" data-rig="carriage" transform="translate(0 ${y})">
-      <line class="rig-rod" x1="${x1 - 14}" y1="0" x2="${x1 + 6}" y2="0"/>
-      <rect class="rig-pad" x="${x1 - 20}" y="-5" width="10" height="10" rx="3"/>
-      <rect class="rig-carriage-body" x="${x1 - 4}" y="-14" width="${x2 - x1 + 8}" height="28" rx="4"/>
-      <line class="rig-rod" x1="${(x1 + x2) / 2}" y1="14" x2="${(x1 + x2) / 2}" y2="34"/>
-      <rect class="rig-plate" x="${(x1 + x2) / 2 - 13}" y="34" width="26" height="6" rx="1.5"/>
-      <rect class="rig-plate" x="${(x1 + x2) / 2 - 13}" y="42" width="26" height="6" rx="1.5"/></g>`;
-  }
-  return out;
+  // Static machine frames are rendered via scene.furniture.
+  // Dynamic cables, levers, stacks, horns, sleds, carriages, belts, pedals, cranks removed
+  // to keep animations clean and focused on the person's movement.
+  return "";
 }
 
 function slowToggle() {
@@ -840,27 +810,20 @@ export function renderExerciseDemo(kind) {
 }
 
 function cardioMarkup(kind, label) {
-  const { person, machine } = cardioPose(kind, 0);
+  const { person } = cardioPose(kind, 0);
   let furniture = FLOOR;
-  let machineDynamic = "";
   if (kind === "treadmill") {
     furniture += `<path class="rig-machine" d="M96 158h128l-8 6H102z"/>
       <path class="rig-machine-light" d="M224 158V64h-26"/>
       <rect class="rig-pad" x="188" y="52" width="24" height="14" rx="3"/>`;
-    machineDynamic = `<line class="rig-belt" data-rig="belt" x1="102" y1="158" x2="218" y2="158" stroke-dasharray="7 6" stroke-dashoffset="0"/>`;
   } else if (kind === "elliptical") {
     furniture += `<path class="rig-machine" d="M120 158h96M168 158v-36M216 158V60h-8"/>
       <circle class="rig-flywheel" cx="168" cy="122" r="15"/>
-      <g data-rig="crank" class="rig-crank" transform="rotate(0 168 122)">
-        <line class="rig-rod" x1="146" y1="122" x2="190" y2="122"/></g>
       <path class="rig-machine-light" d="M208 60l-14 60M200 62l-40 52"/>`;
-    machineDynamic = `<g class="rig-pedal" data-rig="pedalN" transform="translate(${machine.pedalN[0]} ${machine.pedalN[1]})"><rect class="rig-pad" x="-9" y="-3" width="18" height="6" rx="3"/></g>
-      <g class="rig-pedal rig-db-far" data-rig="pedalF" transform="translate(${machine.pedalF[0]} ${machine.pedalF[1]})"><rect class="rig-pad" x="-9" y="-3" width="18" height="6" rx="3"/></g>`;
   }
   const personSvg = personGroup(person);
   return `<svg class="demo-svg" data-demo="${esc(kind)}" viewBox="0 0 320 190" role="img" aria-label="${esc(label)}">${slowToggle()}
     ${furniture}
-    ${machineDynamic}
     ${personSvg}
   </svg>`;
 }
@@ -871,12 +834,14 @@ function personGroup(person) {
     ${lineAttrs(person.af2, "rig-limb rig-far", "af2")}
     ${lineAttrs(person.lf1, "rig-limb rig-far", "lf1")}
     ${lineAttrs(person.lf2, "rig-limb rig-far", "lf2")}
+    ${handMarkup(person)}
     ${lineAttrs(person.torso, "rig-torso", "torso")}
-    <circle class="rig-head" data-rig="head" cx="${person.head[0]}" cy="${person.head[1]}" r="8"/>
+    <circle class="rig-head" data-rig="head" cx="${person.head[0]}" cy="${person.head[1]}" r="8.5"/>
     ${lineAttrs(person.an1, "rig-limb", "an1")}
     ${lineAttrs(person.an2, "rig-limb", "an2")}
     ${lineAttrs(person.ln1, "rig-limb", "ln1")}
     ${lineAttrs(person.ln2, "rig-limb", "ln2")}
+    ${footMarkup(person)}
   </g>`;
 }
 
@@ -922,33 +887,40 @@ function applyPose(svg, els, kind, t, cycle) {
 
   const { person, machine } = result;
   setLine(els.torso, person.torso);
+  if (els["torsoo"]) setLine(els["torsoo"], person.torso);
   els.head.setAttribute("cx", person.head[0]);
   els.head.setAttribute("cy", person.head[1]);
   for (const key of ["an1", "an2", "af1", "af2", "ln1", "ln2", "lf1", "lf2"]) {
-    if (els[key]) setLine(els[key], person[key]);
+    if (els[key]) {
+      setLine(els[key], person[key]);
+      if (els[key + "o"]) setLine(els[key + "o"], person[key]);
+    }
+  }
+  if (els.handN && person.an2) {
+    els.handN.setAttribute("cx", person.an2[2]);
+    els.handN.setAttribute("cy", person.an2[3]);
+  }
+  if (els.handF && person.af2) {
+    els.handF.setAttribute("cx", person.af2[2]);
+    els.handF.setAttribute("cy", person.af2[3]);
+  }
+  if (els.footN && person.ln2) {
+    const [fx, fy] = [person.ln2[2], person.ln2[3]];
+    els.footN.setAttribute("x1", fx);
+    els.footN.setAttribute("y1", fy);
+    els.footN.setAttribute("x2", fx + 8.5);
+    els.footN.setAttribute("y2", fy);
+  }
+  if (els.footF && person.lf2) {
+    const [fx, fy] = [person.lf2[2], person.lf2[3]];
+    els.footF.setAttribute("x1", fx);
+    els.footF.setAttribute("y1", fy);
+    els.footF.setAttribute("x2", fx + 7.5);
+    els.footF.setAttribute("y2", fy);
   }
   if (els.bar && person.bar) setLine(els.bar, person.bar);
   if (els.dbN && person.dbN) els.dbN.setAttribute("transform", `translate(${person.dbN[0]} ${person.dbN[1]})`);
   if (els.dbF && person.dbF) els.dbF.setAttribute("transform", `translate(${person.dbF[0]} ${person.dbF[1]})`);
-
-  if (els.cable && machine.cable) els.cable.setAttribute("d", machine.cable);
-  if (els.stack && machine.rise != null) els.stack.setAttribute("transform", `translate(0 ${-machine.rise})`);
-  if (els.lever && machine.lever) setLine(els.lever, machine.lever);
-  if (els.horn && machine.rise != null && els.lever) {
-    // horn hangs from the pivot; plates visually lift as work progresses
-    const pivot = machine.lever;
-    els.horn.setAttribute("transform", `translate(${pivot[0]} ${pivot[1]}) translate(0 ${machine.rise * 0.4})`);
-  }
-  if (els.sled && machine.sled) els.sled.setAttribute("transform", `translate(${machine.sled[0]} ${machine.sled[1]})`);
-  if (els.roller && machine.arcFoot) {
-    els.roller.setAttribute("cx", machine.arcFoot[0]);
-    els.roller.setAttribute("cy", machine.arcFoot[1]);
-  }
-  if (els.carriage && machine.carriageY != null) els.carriage.setAttribute("transform", `translate(0 ${machine.carriageY})`);
-  if (els.belt && machine.belt != null) els.belt.setAttribute("stroke-dashoffset", machine.belt);
-  if (els.pedalN && machine.pedalN) els.pedalN.setAttribute("transform", `translate(${machine.pedalN[0]} ${machine.pedalN[1]})`);
-  if (els.pedalF && machine.pedalF) els.pedalF.setAttribute("transform", `translate(${machine.pedalF[0]} ${machine.pedalF[1]})`);
-  if (els.crank && machine.crankAngle != null) els.crank.setAttribute("transform", `rotate(${machine.crankAngle} 168 122)`);
 
   // Phase chips highlight in time with the movement cycle.
   if (els["chip-effort"] && els["chip-return"]) {

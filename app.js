@@ -11,6 +11,7 @@ import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEM
 import { isAnonymousSession } from "./src/lib/auth-session.js";
 import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingStyle, getPlanRecommendation } from "./src/lib/plan-recommendations.js";
+import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src/services/weather.js";
 
 (() => {
   "use strict";
@@ -1335,7 +1336,11 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     const setCount = getSetCount(exercise);
     const targetReps = getTargetReps(exercise);
     const targetDescription = exercise.repLabel || String(targetReps);
-    const rows = activeWorkout.sets[exercise.name] || Array.from({ length: setCount }, () => ({ reps: Number(targetReps), rir: 2, done: false }));
+    const knownWeight = appData.exerciseWeightKg(exercise);
+    const rows = activeWorkout.sets[exercise.name] || Array.from({ length: setCount }, () => ({ reps: Number(targetReps), rir: 2, done: false, weightKg: knownWeight }));
+    rows.forEach((row) => {
+      if (row.weightKg === undefined) row.weightKg = knownWeight;
+    });
     activeWorkout.sets[exercise.name] = rows;
     const rest = exercise.rest || (exerciseIndex === 2 ? "60–90 sec between sets" : "45–60 sec between sets");
     const equipment = exercise.category || exercise.machine;
@@ -1343,7 +1348,7 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       ? "Check that nearby furniture and equipment are stable; clear the floor before moving."
       : exercise.category ? "Use a comfortable range; ask an instructor if setup is unfamiliar." : "Selector pin secure, hydration nearby, wipe the machine after.";
     const styleLabel = activeWorkout.trainingStyle === "boxercise" ? "BOXERCISE" : activeWorkout.trainingStyle === "bodyweight" ? "BODYWEIGHT" : "STRENGTH";
-    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVideoSearchLink(exercise.name)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels"><span>SET</span><span>REPS</span><span>REPS LEFT</span><span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label><input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVideoSearchLink(exercise.name)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels${knownWeight === null ? "" : " has-weight"}"><span>SET</span><span>REPS</span><span>REPS LEFT</span>${knownWeight === null ? "" : "<span>KG</span>"}<span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label>${knownWeight === null ? "" : `<label><span class="visually-hidden">Set ${setIndex + 1} load in kilograms</span><input class="set-weight" type="number" min="0" max="500" step="0.5" inputmode="decimal" value="${esc(row.weightKg)}" data-set-field="weightKg" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} load in kilograms"></label>`}<input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
     content.querySelector(".form-cues").insertAdjacentHTML("beforeend", renderGripReminder(exercise));
   }
 
@@ -1428,11 +1433,15 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     const exercises = activeWorkout.exercises.map((exercise) => ({
       name: exercise.name,
       controlled: Boolean(activeWorkout.controlled[exercise.name]),
-      sets: (activeWorkout.sets[exercise.name] || Array.from({ length: getSetCount(exercise) }, () => ({ reps: Number(getTargetReps(exercise)), rir: 0, done: false }))).map((set) => ({
-        reps: Number(set.reps) || 0,
-        rir: Number(set.rir) || 0,
-        done: Boolean(set.done)
-      }))
+      sets: (activeWorkout.sets[exercise.name] || Array.from({ length: getSetCount(exercise) }, () => ({ reps: Number(getTargetReps(exercise)), rir: 0, done: false }))).map((set) => {
+        const weight = Number(set.weightKg);
+        return {
+          reps: Number(set.reps) || 0,
+          rir: Number(set.rir) || 0,
+          done: Boolean(set.done),
+          weightKg: Number.isFinite(weight) && weight >= 0 ? weight : null
+        };
+      })
     }));
     const doneSets = exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
     const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
@@ -1596,6 +1605,100 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
 
   // Slow-motion toggles are owned by the demo rig engine (src/ui/demo-rig.js).
   initDemoEngine();
+
+  // Weather (dashboard card). Opt-in only: coordinates stay in the browser,
+  // and only the weather result plus a timestamp is cached locally for 30 minutes.
+  const WEATHER_CACHE_KEY = "gym-weather-cache-v1";
+  const WEATHER_CACHE_TTL = 30 * 60 * 1000;
+
+  function readWeatherCache() {
+    try {
+      const raw = window.localStorage.getItem(WEATHER_CACHE_KEY);
+      if (!raw) return null;
+      const cached = JSON.parse(raw);
+      if (!cached || typeof cached.fetchedAt !== "number" || typeof cached.temperatureC !== "number") return null;
+      if (Date.now() - cached.fetchedAt > WEATHER_CACHE_TTL) return null;
+      return cached;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeWeatherCache(weather) {
+    try {
+      window.localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ...weather, fetchedAt: Date.now() }));
+    } catch {
+      /* Storage unavailable (private mode); the card still works for this visit. */
+    }
+  }
+
+  function renderWeatherCard(weather) {
+    const icon = document.getElementById("weather-icon");
+    const headline = document.getElementById("weather-headline");
+    const detail = document.getElementById("weather-detail");
+    if (!icon || !headline || !detail) return;
+    const described = weather ? describeWeatherCode(weather.code) : null;
+    const guidance = weather ? classifyWeather(weather) : null;
+    icon.textContent = described ? described.icon : "◌";
+    headline.textContent = weather
+      ? `${Math.round(weather.temperatureC)}°C (feels like ${Math.round(weather.apparentC)}°C) — ${described.label}`
+      : "Your local conditions will appear here.";
+    if (guidance) {
+      detail.hidden = false;
+      detail.dataset.guidance = guidance.guidance;
+      detail.textContent = guidance.tip;
+    } else {
+      detail.hidden = true;
+      detail.removeAttribute("data-guidance");
+    }
+  }
+
+  function initWeather() {
+    const enable = document.getElementById("weather-enable");
+    const status = document.getElementById("weather-status");
+    if (!enable) return;
+    const cached = readWeatherCache();
+    if (cached) {
+      renderWeatherCard(cached);
+      enable.textContent = "Refresh";
+      if (status) status.textContent = `Updated ${Math.max(1, Math.round((Date.now() - cached.fetchedAt) / 60000))} min ago.`;
+    }
+    enable.addEventListener("click", () => {
+      if (!("geolocation" in navigator)) {
+        if (status) status.textContent = "This browser can't share a location, so weather isn't available here.";
+        return;
+      }
+      enable.disabled = true;
+      if (status) status.textContent = "Looking up your weather…";
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const weather = await fetchCurrentWeather(position.coords.latitude, position.coords.longitude);
+            if (!weather) throw new Error("empty-response");
+            writeWeatherCache(weather);
+            renderWeatherCard(weather);
+            enable.textContent = "Refresh";
+            if (status) status.textContent = "Updated just now.";
+          } catch {
+            if (status) status.textContent = "Couldn't load the weather right now. Try again in a moment.";
+          } finally {
+            enable.disabled = false;
+          }
+        },
+        (error) => {
+          enable.disabled = false;
+          if (status) {
+            status.textContent = error && error.code === 1
+              ? "Location permission was blocked. Allow location for this site to see the weather."
+              : "Couldn't get your location. Check your browser settings and try again.";
+          }
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: WEATHER_CACHE_TTL }
+      );
+    });
+  }
+
+  initWeather();
 
   document.addEventListener("click", (event) => {
     const target = event.target.closest("button");

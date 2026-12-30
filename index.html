@@ -163,6 +163,17 @@
               <p class="week-card-foot"><span aria-hidden="true">✳</span> Alternate elliptical and treadmill to ease in.</p>
             </article>
 
+            <article class="card weather-card" id="weather-card">
+              <div class="card-heading"><div><p class="eyebrow">OUTSIDE RIGHT NOW</p><h2>Weather check</h2></div><span class="weather-icon" id="weather-icon" aria-hidden="true">◌</span></div>
+              <p class="weather-headline" id="weather-headline">See conditions near you and decide whether to swap the treadmill walk for an easy outdoor walk.</p>
+              <p class="weather-detail" id="weather-detail" hidden></p>
+              <p class="weather-status" id="weather-status" role="status" aria-live="polite"></p>
+              <div class="weather-actions">
+                <button class="button button-outline button-small" id="weather-enable" type="button">Enable weather <span aria-hidden="true">↗</span></button>
+              </div>
+              <p class="weather-privacy">Your location is used only in this browser for the lookup. Nothing is stored on our servers.</p>
+            </article>
+
             <article class="card habit-card">
               <div class="card-heading"><div><p class="eyebrow">SMALL WINS</p><h2>Your progress</h2></div><span class="habit-icon" aria-hidden="true">↗</span></div>
               <div class="stats-row">
@@ -192,40 +203,9 @@
             <p class="welcome-copy">Three steady sessions are plenty to begin. Add an optional fourth day only when you feel ready — recovery is part of getting stronger.</p>
           </div>
 
-          <article class="card recommendation-card" id="plan-recommendation-card" style="margin-bottom: 2rem;">
-            <div class="card-heading">
-              <div>
-                <p class="eyebrow">CUSTOMIZED FOR YOU</p>
-                <h2 id="rec-card-title">Beginner • Gym setup</h2>
-              </div>
-              <button class="button button-small button-dark" id="apply-recommendation-btn">Apply suggested schedule <span aria-hidden="true">→</span></button>
-            </div>
-            <p id="rec-card-desc" class="dialog-intro">Based on your experience level and training location, we recommend a 3-day full-body gym routine focusing on core equipment and controlled movements.</p>
-            <div id="rec-card-details" style="font-size: 0.95rem; color: var(--text-muted); display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
-              <span>• Frequency: 3 days / week</span>
-              <span>• Focus: Machines &amp; free weights</span>
-              <span>• Style: Beginner-first &amp; joint friendly</span>
-            </div>
-          </article>
-
           <div class="plan-controls card">
             <div><p class="eyebrow">YOUR WEEKLY TARGET</p><h2>How often feels right?</h2><p>Start with three non-consecutive days. Choose a day to see your session details.</p><button class="text-button plan-library-link" data-open-exercise-picker>Choose exercises for your sessions <span aria-hidden="true">↗</span></button></div>
             <div class="plan-switches">
-              <div class="setting-group" style="margin-bottom: 1rem;">
-                <label class="field-label" for="plan-experience-level">Experience Level</label>
-                <select id="plan-experience-level" name="experienceLevel" class="app-select">
-                  <option value="beginner">Beginner (3 days/wk)</option>
-                  <option value="intermediate">Intermediate (3-4 days/wk)</option>
-                  <option value="experienced">Experienced (up to 4 days/wk)</option>
-                </select>
-              </div>
-              <div class="setting-group" style="margin-bottom: 1rem;">
-                <label class="field-label" for="plan-training-location">Training Location</label>
-                <select id="plan-training-location" name="trainingLocation" class="app-select">
-                  <option value="gym">Gym (Machines &amp; Free Weights)</option>
-                  <option value="home">Home (Free Weights &amp; Bodyweight)</option>
-                </select>
-              </div>
               <div class="target-switch" role="group" aria-label="Weekly target">
                 <button data-target="3" class="selected">3 days <small>Recommended start</small></button>
                 <button data-target="4">4 days <small>When you're comfortable</small></button>

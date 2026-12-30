@@ -29,34 +29,10 @@ test("renders warm-up and cardio illustrations", () => {
   assert.match(renderMobilityDemo(), /gentle warm-up/);
 });
 
-test("machines match movement type: cable, lever, sled, carriage", () => {
-  assert.match(renderExerciseDemo("pulldown"), /data-rig="cable"/);
-  assert.match(renderExerciseDemo("row"), /data-rig="cable"/);
-  assert.match(renderExerciseDemo("curl"), /data-rig="cable"/);
-  assert.match(renderExerciseDemo("chest"), /data-rig="lever"/);
-  assert.match(renderExerciseDemo("leg"), /data-rig="sled"/);
-  for (const markup of ["pulldown", "row", "curl", "pressdown"].map(renderExerciseDemo)) {
-    assert.match(markup, /rig-stack-move/, "cable machines should show a weight stack");
-  }
-});
-
-test("cable scenes keep hands connected to the cable across the cycle", () => {
-  for (const kind of ["pulldown", "row", "curl"]) {
-    for (const t of [0, 0.2, 0.25, 0.38, 0.5, 0.62, 0.75, 0.9]) {
-      const { person, machine } = poseAt(kind, t);
-      const m = /^M([\d.-]+) ([\d.-]+)L/.exec(machine.cable);
-      assert.ok(m, `${kind} should draw a cable path`);
-      const an2 = person.an2;
-      const gap = dist(Number(m[1]), Number(m[2]), an2[2], an2[3]);
-      assert.ok(gap <= 0.5, `${kind} at t=${t}: hands should stay on the cable (gap ${gap})`);
-    }
-  }
-});
-
-test("cardio and mobility demos animate machine parts", () => {
-  assert.match(renderCardioDemo("B", "gym"), /data-rig="belt"/);
-  assert.match(renderCardioDemo("A", "gym"), /data-rig="pedalN"/);
-  assert.match(renderCardioDemo("A", "gym"), /data-rig="crank"/);
+test("cardio and mobility demos render cleanly", () => {
+  assert.match(renderCardioDemo("B", "gym"), /class="rig-person"/);
+  assert.match(renderCardioDemo("A", "gym"), /class="rig-person"/);
+  assert.match(renderMobilityDemo(), /class="rig-person"/);
 });
 
 test("exercise demos include a keyboard-accessible slow-motion toggle and phase chips", () => {
