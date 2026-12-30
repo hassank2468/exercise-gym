@@ -2,9 +2,10 @@
 -- Data API to the anon role only. This intentionally makes feedback content
 -- publicly readable so an agent without Supabase credentials can triage it.
 -- user_id and created_at are excluded to keep the public surface minimal.
-create or replace view public.app_feedback_agent
-with (security_invoker = true)
-as
+-- NOTE: the view must NOT use security_invoker; anon has no privileges on the
+-- base table, so the view runs with its owner's privileges instead. The view
+-- is read-only and column-limited, so this does not widen the table surface.
+create or replace view public.app_feedback_agent as
 select
   id,
   title,
