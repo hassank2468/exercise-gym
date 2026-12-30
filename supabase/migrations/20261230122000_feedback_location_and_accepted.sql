@@ -20,8 +20,12 @@ grant insert (user_id, title, category, body, location)
 grant update (status, owner_response, reviewed_at)
   on table public.app_feedback to authenticated;
 
--- Keep the read-only agent view in sync with the new column.
-create or replace view public.app_feedback_agent as
+-- Keep the read-only agent view in sync with the new column. The view must
+-- be dropped and recreated because CREATE OR REPLACE cannot insert a
+-- column in the middle of the existing column list.
+drop view if exists public.app_feedback_agent;
+
+create view public.app_feedback_agent as
   select id, title, category, body, location, status, owner_response, reviewed_at
   from public.app_feedback;
 
