@@ -9,6 +9,7 @@ import { createProgressRepository } from "./src/services/progress-repository.js"
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
 import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
+import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingStyle, getPlanRecommendation } from "./src/lib/plan-recommendations.js";
 
 (() => {
   "use strict";
@@ -84,7 +85,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   function createDefaultState() {
     return {
       target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [],
-      trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
+      experienceLevel: "beginner", trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
   }
 
@@ -97,6 +98,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       workouts: Array.isArray(saved.workouts) ? saved.workouts.map(sanitizeWorkout).filter(Boolean).slice(-200) : [],
       addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
+      experienceLevel: saved.experienceLevel !== undefined ? sanitizeExperienceLevel(saved.experienceLevel) : "beginner",
       trainingStyle: ["bodyweight", "boxercise"].includes(saved.trainingStyle) ? saved.trainingStyle : "strength",
       displayName: typeof saved.displayName === "string" ? saved.displayName.trim().slice(0, 80) : "",
       age: Number.isInteger(Number(saved.age)) && Number(saved.age) >= 1 && Number(saved.age) <= 120 ? Number(saved.age) : null,
@@ -1420,6 +1422,9 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     document.getElementById("health-consideration-options").innerHTML = HEALTH_CONSIDERATIONS.map(({ id, label }) => `
       <label class="health-option"><input type="checkbox" data-health-consideration="${esc(id)}" ${state.healthConsiderations.includes(id) ? "checked" : ""}><span>${esc(label)}</span></label>
     `).join("");
+    document.getElementById("settings-experience-level").value = state.experienceLevel || "beginner";
+    document.getElementById("settings-training-location").value = state.trainingLocation || "gym";
+    updateRecommendationPreview();
     updateProfileSafetyNote();
     document.getElementById("settings-dialog").showModal();
   }

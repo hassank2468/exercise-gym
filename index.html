@@ -65,17 +65,19 @@
             <p>Showing up is the whole first step.</p>
             <span>One workout at a time.</span>
           </div>
-          <button class="profile-button" id="open-settings">
-            <span class="avatar" aria-hidden="true">Y</span>
-            <span class="profile-copy"><strong>Your plan</strong><small>Personalize your week</small></span>
-            <span class="profile-chevron" aria-hidden="true">↗</span>
-          </button>
         </div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
+          <div class="topbar-left">
+            <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
+            <button class="profile-button" id="open-settings" aria-label="Your plan settings">
+              <span class="avatar" aria-hidden="true">Y</span>
+              <span class="profile-copy"><strong>Your plan</strong><small id="plan-subtitle">Personalize your week</small></span>
+              <span class="profile-chevron" aria-hidden="true">↗</span>
+            </button>
+          </div>
           <div class="topbar-right">
             <span class="today-label" id="today-label"></span>
             <button class="version-trigger" id="show-release-notes-visible" type="button" aria-label="View version history for current version v1.8">
@@ -99,6 +101,14 @@
             </details>
           </div>
         </header>
+
+        <section class="safety-reminder-strip" id="top-profile-safety-reminder" role="region" aria-label="Important health safety reminder">
+          <div class="safety-strip-content">
+            <span class="safety-strip-icon" aria-hidden="true">⚠️</span>
+            <p><strong>Health &amp; Safety:</strong> Stop immediately and seek medical help for chest pain, dizziness, breathlessness, or severe pain. Always check equipment safety pins and maintain conservative, controlled form.</p>
+            <button class="button button-text" id="open-safety-dialog-btn" type="button">Read full safety guide</button>
+          </div>
+        </section>
 
         <section class="view active" id="dashboard-view" aria-labelledby="welcome-title">
           <div class="welcome-row">
@@ -185,9 +195,41 @@
             <h1 id="plan-title">Your week,<br><em>at your pace.</em></h1>
             <p class="welcome-copy">Three steady sessions are plenty to begin. Add an optional fourth day only when you feel ready — recovery is part of getting stronger.</p>
           </div>
+
+          <article class="card recommendation-card" id="plan-recommendation-card" style="margin-bottom: 2rem;">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">CUSTOMIZED FOR YOU</p>
+                <h2 id="rec-card-title">Beginner • Gym setup</h2>
+              </div>
+              <button class="button button-small button-dark" id="apply-recommendation-btn">Apply suggested schedule <span aria-hidden="true">→</span></button>
+            </div>
+            <p id="rec-card-desc" class="dialog-intro">Based on your experience level and training location, we recommend a 3-day full-body gym routine focusing on core equipment and controlled movements.</p>
+            <div id="rec-card-details" style="font-size: 0.95rem; color: var(--text-muted); display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+              <span>• Frequency: 3 days / week</span>
+              <span>• Focus: Machines &amp; free weights</span>
+              <span>• Style: Beginner-first &amp; joint friendly</span>
+            </div>
+          </article>
+
           <div class="plan-controls card">
             <div><p class="eyebrow">YOUR WEEKLY TARGET</p><h2>How often feels right?</h2><p>Start with three non-consecutive days. Choose a day to see your session details.</p><button class="text-button plan-library-link" data-open-exercise-picker>Choose exercises for your sessions <span aria-hidden="true">↗</span></button></div>
             <div class="plan-switches">
+              <div class="setting-group" style="margin-bottom: 1rem;">
+                <label class="field-label" for="plan-experience-level">Experience Level</label>
+                <select id="plan-experience-level" name="experienceLevel" class="app-select">
+                  <option value="beginner">Beginner (3 days/wk)</option>
+                  <option value="intermediate">Intermediate (3-4 days/wk)</option>
+                  <option value="experienced">Experienced (up to 4 days/wk)</option>
+                </select>
+              </div>
+              <div class="setting-group" style="margin-bottom: 1rem;">
+                <label class="field-label" for="plan-training-location">Training Location</label>
+                <select id="plan-training-location" name="trainingLocation" class="app-select">
+                  <option value="gym">Gym (Machines &amp; Free Weights)</option>
+                  <option value="home">Home (Free Weights &amp; Bodyweight)</option>
+                </select>
+              </div>
               <div class="target-switch" role="group" aria-label="Weekly target">
                 <button data-target="3" class="selected">3 days <small>Recommended start</small></button>
                 <button data-target="4">4 days <small>When you're comfortable</small></button>
@@ -404,6 +446,20 @@
         <p class="dialog-intro">Set your goals, appearance, and optional profile details. Change training location on the Weekly Plan page. Theme choice is saved on this device; profile information stays in your private account progress record.</p>
         <label class="field-label" for="app-theme">App theme</label>
         <select id="app-theme" name="theme"></select>
+        <label class="field-label" for="settings-experience-level">Experience Level</label>
+        <select id="settings-experience-level" name="experienceLevel" class="app-select">
+          <option value="beginner">Beginner (3 days/wk)</option>
+          <option value="intermediate">Intermediate (3-4 days/wk)</option>
+          <option value="experienced">Experienced (up to 4 days/wk)</option>
+        </select>
+        <label class="field-label" for="settings-training-location">Training Location</label>
+        <select id="settings-training-location" name="trainingLocation" class="app-select">
+          <option value="gym">Gym (Machines &amp; Free Weights)</option>
+          <option value="home">Home (Free Weights &amp; Bodyweight)</option>
+        </select>
+        <div id="settings-recommendation-preview" style="background: var(--surface-subtle); padding: 0.75rem; border-radius: 8px; margin: 0.75rem 0; font-size: 0.9rem; color: var(--text-muted);">
+          <strong>Suggested:</strong> 3-day full-body routine tailored for beginner gym setup.
+        </div>
         <label class="field-label" for="profile-display-name">Name to show <span>(optional)</span></label>
         <input id="profile-display-name" name="displayName" maxlength="80" autocomplete="name" placeholder="Uses your sign-in name if available">
         <label class="field-label" for="goal-select">What would you like to focus on?</label>
