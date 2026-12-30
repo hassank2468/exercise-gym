@@ -117,10 +117,13 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
   let selectedCalendarDate = toDateKey(new Date());
 
   function createDefaultState() {
-    return {
-      target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [],
+    const state = {
+      target: 3, goal: "feel", customGoal: "", workouts: [],
+      addedExerciseIds: [], dismissedAddOnIds: [],
       experienceLevel: "beginner", trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
+    state.addedExerciseIds = getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle);
+    return state;
   }
 
   function loadState(saved) {
@@ -131,6 +134,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
       customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
       workouts: Array.isArray(saved.workouts) ? saved.workouts.map(sanitizeWorkout).filter(Boolean).slice(-200) : [],
       addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
+      dismissedAddOnIds: Array.isArray(saved.dismissedAddOnIds) ? [...new Set(saved.dismissedAddOnIds.filter((id) => ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
       experienceLevel: saved.experienceLevel !== undefined ? sanitizeExperienceLevel(saved.experienceLevel) : "beginner",
       trainingStyle: ["bodyweight", "boxercise"].includes(saved.trainingStyle) ? saved.trainingStyle : "strength",
@@ -166,6 +170,31 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
         }))
       })).slice(0, 40)
     };
+  }
+
+  function getSuggestedOptionalAddOns(experienceLevel, trainingLocation, trainingStyle) {
+    const available = new Set(getAvailableLibraryExercises(trainingLocation, trainingStyle).map((exercise) => exercise.id));
+    return getPlanRecommendation(experienceLevel, trainingLocation, trainingStyle).optionalAddOns.filter((id) => available.has(id));
+  }
+
+  function syncRecommendedAddOns() {
+    const available = new Set(getAvailableLibraryExercises().map((exercise) => exercise.id));
+    const dismissed = new Set(state.dismissedAddOnIds);
+    state.addedExerciseIds = state.addedExerciseIds.filter((id) => available.has(id) && !dismissed.has(id));
+    for (const id of getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle)) {
+      if (!dismissed.has(id) && !state.addedExerciseIds.includes(id)) state.addedExerciseIds.push(id);
+    }
+  }
+
+  function toggleAddOnSelection(id, checked) {
+    const suggested = getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle);
+    if (checked) {
+      state.addedExerciseIds = [...new Set([...state.addedExerciseIds, id])];
+      state.dismissedAddOnIds = state.dismissedAddOnIds.filter((dismissedId) => dismissedId !== id);
+    } else {
+      state.addedExerciseIds = state.addedExerciseIds.filter((exerciseId) => exerciseId !== id);
+      if (suggested.includes(id) && !state.dismissedAddOnIds.includes(id)) state.dismissedAddOnIds = [...state.dismissedAddOnIds, id];
+    }
   }
 
   function setSyncStatus(message, failed) {
@@ -870,6 +899,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
       button.hidden = button.dataset.libraryFilter !== "all" && !availableCategories.has(button.dataset.libraryFilter);
     });
     const selected = new Set(state.addedExerciseIds);
+    const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
     const activeCount = availableToAdd.size ? [...availableToAdd].filter((id) => selected.has(id)).length : 0;
     const planLabel = getTrainingStyleLabel();
     document.getElementById("selected-exercise-count").textContent = activeCount
@@ -896,7 +926,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
           : `<button class="button button-outline library-add-button" data-library-plan="${switchPlan.value}">${switchPlan.label} <span aria-hidden="true">→</span></button>`;
       const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
       return `<article class="card library-card" data-category="${esc(exercise.category)}" data-search="${esc(searchText)}">
-        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span><h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
+        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
         <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
         ${renderJointComfortCue()}
         <p class="library-equipment">${esc(exercise.machine)}</p>
@@ -922,12 +952,13 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     document.getElementById("exercise-picker-intro").textContent = intro;
     const availableExercises = getAvailableLibraryExercises();
     const selected = new Set(state.addedExerciseIds);
+    const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
     const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
     document.getElementById("picker-selected-count").textContent = `${activeCount} ${activeCount === 1 ? "movement" : "movements"} selected`;
     options.innerHTML = availableExercises.map((exercise) => `
       <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
         <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
-        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
+        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
         <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
       </label>`).join("");
   }
@@ -1098,8 +1129,9 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     const cardio = getCardio(session, location);
     const coreExercises = getCoreExercises(location);
     const addOns = getWorkoutExercises(location).slice(coreExercises.length);
+    const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
     const addOnLine = addOns.length
-      ? `${addOns.map((exercise) => `<li>${esc(exercise.name)} · ${getSetCount(exercise)} × ${esc(exercise.repLabel)}</li>`).join("")}<li>Allow extra time for optional movements</li>`
+      ? `${addOns.map((exercise) => `<li>${esc(exercise.name)} · ${getSetCount(exercise)} × ${esc(exercise.repLabel)}${suggested.has(exercise.id) ? ' <span class="suggested">Suggested</span>' : ""}</li>`).join("")}<li>Allow extra time for optional movements</li>`
       : "";
     const core = state.trainingStyle === "boxercise"
       ? `${coreExercises.length} non-contact boxercise drills · 2 sets each`
@@ -1774,7 +1806,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     if (target.dataset.toggleExercise) {
       const id = target.dataset.toggleExercise;
       const exists = state.addedExerciseIds.includes(id);
-      state.addedExerciseIds = exists ? state.addedExerciseIds.filter((exerciseId) => exerciseId !== id) : [...state.addedExerciseIds, id];
+      toggleAddOnSelection(id, !exists);
       saveState();
       renderAll();
       showToast(exists ? "Removed from your plan." : "Added to your plan. You can change this anytime.");
@@ -1787,6 +1819,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
         state.trainingStyle = "strength";
         if (target.dataset.libraryPlan === "strength-gym") state.trainingLocation = "gym";
       }
+      syncRecommendedAddOns();
       libraryFilter = "all";
       selectedPlanDay = getSchedule()[0];
       saveState();
@@ -1819,6 +1852,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     }
     if (target.dataset.trainingLocation) {
       state.trainingLocation = target.dataset.trainingLocation === "home" ? "home" : "gym";
+      syncRecommendedAddOns();
       libraryFilter = "all";
       selectedPlanDay = getSchedule()[0];
       saveState();
@@ -1828,6 +1862,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     }
     if (target.dataset.trainingStyle) {
       state.trainingStyle = ["bodyweight", "boxercise"].includes(target.dataset.trainingStyle) ? target.dataset.trainingStyle : "strength";
+      syncRecommendedAddOns();
       libraryFilter = "all";
       selectedPlanDay = getSchedule()[0];
       saveState();
@@ -1926,9 +1961,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     }
     if (event.target.matches("[data-picker-exercise]")) {
       const id = event.target.dataset.pickerExercise;
-      state.addedExerciseIds = event.target.checked
-        ? [...new Set([...state.addedExerciseIds, id])]
-        : state.addedExerciseIds.filter((exerciseId) => exerciseId !== id);
+      toggleAddOnSelection(id, event.target.checked);
       saveState();
       const option = event.target.closest(".picker-option");
       option.classList.toggle("selected", event.target.checked);
@@ -1976,6 +2009,7 @@ import { fetchCurrentWeather, classifyWeather, describeWeatherCode } from "./src
     state.healthConsiderations = [...document.querySelectorAll("[data-health-consideration]:checked")].map((input) => input.dataset.healthConsideration);
     state.experienceLevel = sanitizeExperienceLevel(document.getElementById("settings-experience-level").value);
     state.trainingLocation = sanitizeTrainingLocation(document.getElementById("settings-training-location").value);
+    syncRecommendedAddOns();
     selectedPlanDay = getSchedule()[0];
     saveState();
     document.getElementById("settings-dialog").close();

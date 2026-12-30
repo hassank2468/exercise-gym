@@ -91,6 +91,34 @@ test("every demo renders finite in-bounds SVG coordinates with no NaN or stray l
   }
 });
 
+test("foot-machine scenes (leg curl, leg extension, hip abductor) ride the solved foot contact", () => {
+  const cases = [
+    { demo: "leg-curl", kind: "arc" },
+    { demo: "leg-extension", kind: "arc" },
+    { demo: "hip-abductor", kind: "footpad" }
+  ];
+  for (const { demo, kind } of cases) {
+    const markup = renderExerciseDemo(demo);
+    assert.ok(markup, `${demo} should render`);
+    if (kind === "arc") {
+      assert.match(markup, /data-rig="arc-pad"/, `${demo} should render the arc pad`);
+      assert.match(markup, /class="rig-arc-track"/, `${demo} should render the arc track`);
+    } else {
+      assert.match(markup, /data-rig="footpad"/, `${demo} should render the foot pad`);
+    }
+    for (const t of [0, 0.25, 0.44, 0.6, 0.9]) {
+      const { machine } = poseAt(demo, t, 0);
+      if (kind === "arc") {
+        assert.ok(Array.isArray(machine.arcFoot), `${demo} at t=${t} should report the arc foot`);
+        assert.ok(Number.isFinite(machine.arcFoot[0]) && Number.isFinite(machine.arcFoot[1]));
+      } else {
+        assert.ok(Array.isArray(machine.footpad), `${demo} at t=${t} should report the foot pad`);
+        assert.ok(Number.isFinite(machine.footpad[0]) && Number.isFinite(machine.footpad[1]));
+      }
+    }
+  }
+});
+
 test("movement math is bounded and reachable", () => {
   assert.equal(workProgress(0), 0);
   assert.equal(workProgress(1), 0);

@@ -163,20 +163,20 @@ const SCENES = {
     start: pt([140, 126], [136, 84], [176, 152], [170, 153], [168, 96], [158, 98]),
     end: pt([140, 126], [136, 86], [176, 152], [170, 153], [204, 100], [194, 102]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "lever", pivot: [252, 106], anchor: "wristN", rise: 13, horn: [252, 106, 30] }
+    props: { bar: true }
   },
   leg: {
-    furniture: `<path class="rig-machine-light" d="M120 142h60"/>
+    furniture: `<path class="rig-machine-light" d="M116 142h52"/>
       <rect class="rig-pad" x="104" y="102" width="13" height="42" rx="5"/>
-      <path class="rig-machine" d="M244 158 190 82"/>
-      <path class="rig-machine-light" d="M256 162 200 84"/>`,
-    start: pt([160, 138], [118, 122], [216, 138], [210, 142], [150, 118], [146, 122]),
-    end: pt([160, 138], [118, 122], [192, 106], [186, 110], [150, 118], [146, 122]),
+      <path class="rig-machine" d="M172 112 L208 142"/>
+      <path class="rig-machine-light" d="M174 118 L208 146"/>`,
+    start: pt([150, 134], [112, 124], [188, 122], [184, 126], [150, 118], [146, 122]),
+    end: pt([150, 134], [112, 124], [202, 130], [198, 134], [150, 118], [146, 122]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
     machine: {
       kind: "sled",
-      railA: [224, 146],
-      railB: [196, 106],
+      railA: [180, 120],
+      railB: [194, 128],
       footN: "sled",
       rise: 0
     }
@@ -185,52 +185,50 @@ const SCENES = {
     furniture: `${SEAT_LOW}
       <path class="rig-machine-light" d="M204 148v16"/>
       ${LOW_TOWER}`,
-    start: pt([150, 134], [148, 92], [196, 146], [190, 148], [198, 128], [190, 130]),
-    end: pt([150, 134], [150, 92], [196, 146], [190, 148], [162, 120], [154, 122]),
+    start: pt([150, 134], [148, 92], [196, 146], [190, 148], [176, 118], [168, 120]),
+    end: pt([150, 134], [150, 92], [196, 146], [190, 148], [158, 114], [152, 116]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "cable", pulley: [274, 148], anchors: ["wristN", "wristF"] }
+    props: { bar: true }
   },
   curl: {
     furniture: `${LOW_TOWER}`,
-    start: pt([168, 112], [166, 70], [180, 162], [160, 162], [192, 132], [186, 134]),
-    end: pt([168, 112], [166, 70], [180, 162], [160, 162], [172, 92], [168, 94]),
+    start: pt([168, 112], [166, 70], [180, 162], [160, 162], [172, 110], [168, 112]),
+    end: pt([168, 112], [166, 70], [180, 162], [160, 162], [166, 94], [162, 96]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "cable", pulley: [274, 148], anchors: ["wristN", "wristF"] }
+    props: { bar: true }
   },
   "leg-curl": {
     furniture: `<path class="rig-machine" d="M132 150h50"/>
       <rect class="rig-pad" x="126" y="106" width="12" height="34" rx="4"/>
       <path class="rig-machine-light" d="M138 150v14M176 150v14"/>
-      <path class="rig-machine" d="M212 164v-28"/>`,
-    start: pt([146, 130], [140, 90], [196, 132], [192, 136], [158, 118], [154, 122]),
-    end: pt([146, 130], [140, 90], [172, 112], [168, 116], [158, 118], [154, 122]),
+      <path class="rig-machine" d="M230 164v-16"/>`,
+    start: pt([146, 130], [140, 90], [168, 148], [164, 152], [158, 118], [154, 122]),
+    end: pt([146, 130], [140, 90], [178, 156], [174, 160], [158, 118], [154, 122]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
     machine: {
       kind: "arc",
-      center: [196, 134],
-      radius: 30,
-      from: 15,
-      to: 130,
-      footN: "arc",
-      leverPivot: [226, 158],
-      rise: 12
+      center: [172, 128],
+      radius: 26,
+      from: 8,
+      to: 62,
+      footN: "arc"
     }
   },
   shoulder: {
     furniture: `<path class="rig-machine-light" d="M124 148h58"/>
-      <path class="rig-machine-light" d="M130 148v15M176 148v15"/>
-      <path class="rig-machine" d="M240 164V24M268 164V24M240 24h28"/>`,
-    start: pt([152, 122], [150, 80], [168, 162], [150, 162], [170, 68], [162, 70]),
-    end: pt([152, 122], [150, 80], [168, 162], [150, 162], [168, 34], [160, 36]),
+      <path class="rig-machine-light" d="M130 148v15M176 148v15"/>`,
+    start: pt([152, 122], [150, 80], [168, 162], [150, 162], [170, 84], [164, 86]),
+    end: pt([152, 122], [150, 80], [168, 162], [150, 162], [162, 48], [156, 50]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "carriage", railsX: [240, 268], anchor: "wristN" }
+    props: { bar: true }
   },
   pressdown: {
     furniture: `${TOWER}`,
-    start: pt([176, 112], [174, 70], [188, 162], [168, 162], [186, 106], [180, 108]),
-    end: pt([176, 112], [174, 70], [188, 162], [168, 162], [182, 142], [178, 144]),
+    start: pt([176, 112], [174, 70], [188, 162], [168, 162], [188, 100], [182, 102]),
+    end: pt([176, 112], [174, 70], [188, 162], [168, 162], [176, 112], [172, 110]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "cable", pulley: [274, 36], anchors: ["wristN"] }
+    machine: { kind: "cable", pulley: [274, 36], anchors: ["wristN"] },
+    props: { bar: true }
   },
   "dumbbell-curl": {
     furniture: "",
@@ -259,36 +257,33 @@ const SCENES = {
       <rect class="rig-pad" x="130" y="108" width="12" height="34" rx="4"/>
       <path class="rig-machine-light" d="M142 152v12M174 152v12"/>
       <path class="rig-machine" d="M216 164V120"/>`,
-    start: pt([148, 130], [142, 90], [200, 128], [196, 132], [160, 116], [156, 120]),
-    end: pt([148, 130], [142, 90], [226, 116], [222, 120], [160, 116], [156, 120]),
+    start: pt([148, 130], [142, 90], [168, 148], [164, 152], [160, 116], [156, 120]),
+    end: pt([148, 130], [142, 90], [176, 156], [172, 160], [160, 116], [156, 120]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
     machine: {
       kind: "arc",
-      center: [198, 128],
-      radius: 32,
-      from: 78,
-      to: -8,
-      footN: "arc",
-      leverPivot: [228, 156],
-      rise: 12
+      center: [172, 126],
+      radius: 26,
+      from: 74,
+      to: -6,
+      footN: "arc"
     }
   },
   "pec-deck": {
     furniture: `${BENCH_BACK}
       <path class="rig-machine" d="M244 164v-84"/>`,
-    start: pt([142, 126], [138, 84], [178, 152], [172, 153], [172, 96], [166, 98]),
-    end: pt([142, 126], [138, 84], [178, 152], [172, 153], [190, 92], [184, 94]),
+    start: pt([142, 126], [138, 84], [178, 152], [172, 153], [170, 94], [160, 92]),
+    end: pt([142, 126], [138, 84], [178, 152], [172, 153], [158, 100], [150, 98]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "lever", pivot: [244, 94], anchor: "wristN", rise: 12, horn: [244, 94, 34] }
+    props: { bar: true }
   },
   "hip-abductor": {
     furniture: `${SEAT_LOW}
-      <path class="rig-machine" d="M226 164v-30"/>
-      <rect class="rig-pad" x="220" y="120" width="12" height="26" rx="4"/>`,
-    start: pt([150, 132], [148, 90], [208, 134], [204, 138], [168, 112], [162, 114]),
-    end: pt([150, 132], [148, 90], [220, 130], [216, 134], [168, 112], [162, 114]),
+      <path class="rig-machine-light" d="M232 164v-16"/>`,
+    start: pt([150, 132], [148, 90], [202, 130], [198, 134], [168, 112], [162, 114]),
+    end: pt([150, 132], [148, 90], [204, 126], [202, 130], [168, 112], [162, 114]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
-    machine: { kind: "lever", pivot: [226, 132], anchor: "footN", rise: 10, horn: [226, 132, 26] }
+    machine: { kind: "footpad", anchor: "footN" }
   },
   "lateral-raise": {
     furniture: "",
@@ -322,15 +317,15 @@ const SCENES = {
   "chair-squat": {
     furniture: `<path class="rig-machine" d="M112 142h34"/>
       <path class="rig-machine-light" d="M116 142v21M142 142v21M112 142v-30"/>`,
-    start: pt([146, 116], [152, 76], [164, 162], [152, 162], [172, 96], [166, 98]),
-    end: pt([136, 134], [148, 96], [164, 162], [152, 162], [176, 112], [170, 114]),
+    start: pt([138, 134], [146, 97], [164, 162], [152, 162], [172, 110], [166, 112]),
+    end: pt([150, 110], [154, 74], [164, 162], [152, 162], [172, 92], [166, 94]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 }
   },
   "wall-pushup": {
     furniture: `<path class="rig-machine" d="M258 40v124"/>
       <path class="rig-machine-light" d="M258 56l10 8M258 84l10 8M258 112l10 8M258 140l10 8"/>`,
-    start: pt([176, 118], [216, 106], [142, 160], [136, 162], [246, 122], [246, 128]),
-    end: pt([196, 122], [234, 112], [142, 160], [136, 162], [246, 122], [246, 128]),
+    start: pt([188, 122], [228, 110], [150, 160], [144, 162], [242, 120], [242, 126]),
+    end: pt([172, 118], [208, 108], [150, 160], [144, 162], [242, 120], [242, 126]),
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 }
   },
   "glute-bridge": {
@@ -370,8 +365,8 @@ const SCENES = {
   "wall-hinge": {
     furniture: `<path class="rig-machine" d="M52 40v124"/>
       <path class="rig-machine-light" d="M52 60l-10 8M52 92l-10 8M52 124l-10 8"/>`,
-    start: pt([86, 114], [88, 72], [92, 162], [80, 162], [96, 106], [100, 108]),
-    end: pt([98, 124], [134, 104], [92, 162], [80, 162], [140, 140], [144, 142]),
+    start: pt([84, 110], [84, 72], [92, 162], [80, 162], [94, 104], [98, 106]),
+    end: pt([58, 122], [100, 102], [92, 162], [80, 162], [76, 136], [80, 138]),
     bend: { armN: 1, armF: 1, legN: 1, legF: 1 }
   },
   "boxer-step": {
@@ -406,17 +401,17 @@ const LABELS = {
   leg: ["Press|platform away|KNEES TRACK TOES", "Leg press: keep the back supported, knees tracking with toes, and press the platform away without locking knees.", "right"],
   row: ["Pull|to ribs|SHOULDERS EASY", "Seated row: sit tall, pull the handles toward the torso, then extend the arms slowly.", "left"],
   curl: ["Curl|up gently|ELBOWS BY SIDES", "Bicep curl: keep upper arms steady, curl the handles toward the shoulders, then lower slowly.", "up"],
-  "leg-curl": ["Curl heels|back gently|HIPS STAY DOWN", "Seated leg curl: keep your back supported, curl your heels down and back, then return slowly.", "up"],
+  "leg-curl": ["Curl heels|back gently|HIPS STAY DOWN", "Seated leg curl: keep your back supported, curl your heels down and back, then return slowly.", "left"],
   shoulder: ["Press|up gently|NO SHOULDER SHRUG", "Seated shoulder press: press upward in a comfortable range, then lower the handles slowly.", "up"],
   pressdown: ["Press|down gently|ELBOWS BY SIDES", "Cable triceps pressdown: keep elbows comfortably near your sides, press down, then return slowly.", "down"],
   "dumbbell-curl": ["Curl weights|toward shoulders|ELBOWS STILL", "Standing dumbbell curl: keep elbows near your sides, curl without swinging, then lower slowly.", "up"],
   "goblet-squat": ["Sit hips|back & down|KNEES FOLLOW TOES", "Goblet squat to a bench: sit your hips back toward the bench, then stand smoothly with feet planted.", "down"],
   "floor-press": ["Press weights|up gently|SHOULDERS COMFORTABLE", "Dumbbell floor press: press up without locking elbows, then lower until upper arms lightly touch the floor.", "up"],
-  "leg-extension": ["Straighten leg|then lower|NO KNEE SNAP", "Leg extension: straighten your knee in a comfortable range without snapping it, then lower the pad slowly.", "up"],
+  "leg-extension": ["Straighten leg|then lower|NO KNEE SNAP", "Leg extension: straighten your knee in a comfortable range without snapping it, then lower the pad slowly.", "right"],
   "pec-deck": ["Bring handles|together gently|ELBOWS SOFT", "Pec deck chest fly: bring the handles together with soft elbows, then return slowly without stretching into discomfort.", "left"],
   "hip-abductor": ["Move knees|out gently|HIPS COMFORTABLE", "Hip abductor machine: move your knees outward a small amount, then return slowly without rocking.", "right"],
   "lateral-raise": ["Raise arms|out to sides|ELBOWS SOFT", "Dumbbell lateral raise: lift very light weights out to the sides below shoulder height, then lower slowly.", "up"],
-  "supported-row": ["Pull weight|toward your hip|HIPS STAY LEVEL", "Bench-supported dumbbell row: keep your back long, row the weight toward your hip without twisting, then lower slowly.", "up"],
+  "supported-row": ["Pull weight|toward your hip|HIPS STAY LEVEL", "Bench-supported dumbbell row: keep your back long, row the weight toward your hip without twisting, then lower slowly.", "left"],
   "romanian-deadlift": ["Hips back|then stand tall|HIPS MOVE BACK", "Dumbbell Romanian deadlift: hinge at the hips with a long back, weights close to the legs, then stand smoothly.", "down"],
   "kettlebell-deadlift": ["Hips back|then stand tall|BACK STAYS LONG", "Kettlebell deadlift: hinge at the hips with a long back, hold the kettlebell close, then stand smoothly.", "down"],
   "chair-squat": ["Stand up|then sit slowly|FEET STAY PLANTED", "Sit-to-stand: stand smoothly from a stable chair, then sit back down with control.", "up"],
@@ -425,8 +420,8 @@ const LABELS = {
   "bench-press": ["Press weights|up gently|SHOULDERS EASY", "Dumbbell bench press: press light weights smoothly without locking elbows, then lower only as far as comfortable.", "up"],
   "bird-dog": ["Reach opposite|arm & leg|HIPS STAY LEVEL", "Bird dog: reach one arm and the opposite leg while keeping your back comfortable and hips steady.", "right"],
   "calf-raise": ["Rise gently|then lower|HOLD SUPPORT", "Supported calf raise: hold a stable support, rise onto your toes comfortably, then lower slowly.", "up"],
-  "dead-bug": ["Move one heel|then return|BACK COMFORTABLE", "Dead bug: move one heel away at a time while keeping your trunk steady and range comfortable.", "down"],
-  "wall-hinge": ["Hips back|touch the wall|BACK STAYS LONG", "Wall-supported hip hinge: push your hips back to gently touch the wall, then stand tall.", "down"],
+  "dead-bug": ["Move one heel|then return|BACK COMFORTABLE", "Dead bug: move one heel away at a time while keeping your trunk steady and range comfortable.", "right"],
+  "wall-hinge": ["Hips back|touch the wall|BACK STAYS LONG", "Wall-supported hip hinge: push your hips back to gently touch the wall, then stand tall.", "left"],
   "boxer-step": ["Small steps|then reset|STAY BALANCED", "Boxer step: take small, low-impact steps and return to a comfortable stance without jumping.", "right"],
   "boxer-jab": ["Reach gently|then return|ELBOWS SOFT", "Alternating straight punches: reach into open air, stop before locking the elbow, and return gently.", "right"],
   "boxer-combo": ["Jab, cross|then reset|NO CONTACT", "Jab–cross: reach each hand gently in turn, then reset your stance without striking anything.", "right"]
@@ -500,7 +495,6 @@ export function poseAt(kind, t, cycle = 0) {
       spec.center[1] + spec.radius * Math.sin(ang)
     ];
     pose.footN = [round2(foot[0]), round2(foot[1])];
-    machine.arcFoot = [round2(foot[0]), round2(foot[1])];
   }
 
   const armN = armPoints(pose, scene.bend.armN);
@@ -541,9 +535,16 @@ export function poseAt(kind, t, cycle = 0) {
     lf2: line([legF.knee[0] + FAR_OFFSET[0], legF.knee[1] + FAR_OFFSET[1]], [legF.foot[0] + FAR_OFFSET[0], legF.foot[1] + FAR_OFFSET[1]])
   };
 
+  if (spec && (spec.kind === "arc" || spec.kind === "footpad")) {
+    // Align the machine contact with the SOLVED foot, not the raw target.
+    if (spec.kind === "arc") machine.arcFoot = [round2(legN.foot[0]), round2(legN.foot[1])];
+    else machine.footpad = [round2(legN.foot[0]), round2(legN.foot[1])];
+  }
+
   if (scene.props && scene.props.bar) {
-    const a = pose.wristN;
-    const b = pose.wristF;
+    // Bar follows the SOLVED wrists so it never detaches from the hands.
+    const a = armN.wrist;
+    const b = [armF.wrist[0] + FAR_OFFSET[0], armF.wrist[1] + FAR_OFFSET[1]];
     const mx = (a[0] + b[0]) / 2;
     const my = (a[1] + b[1]) / 2;
     person.bar = [round2(mx - 16), round2(my), round2(mx + 16), round2(my)];
@@ -564,19 +565,6 @@ export function poseAt(kind, t, cycle = 0) {
     const d0 = dist(startSolved[0], startSolved[1], px, py);
     const d1 = dist(w1[0], w1[1], px, py);
     machine.rise = round2(clamp(d1 - d0, 0, 42));
-  }
-
-  if (spec && spec.kind === "lever") {
-    machine.rise = round2(u * spec.rise);
-  }
-
-  if (spec && spec.kind === "carriage") {
-    const w = contactOf(spec.anchor);
-    machine.carriageY = round2(w[1]);
-  }
-
-  if (spec && spec.kind === "arc" && spec.leverPivot) {
-    machine.rise = round2(u * spec.rise);
   }
 
   return { person, machine };
@@ -621,7 +609,7 @@ function cardioPose(kind, t) {
     {
       pedalN: [round2(pedalN[0]), round2(pedalN[1])],
       pedalF: [round2(pedalF[0]), round2(pedalF[1])],
-      crankAngle: round2((phase * 180) / Math.PI)
+      crankAngle: round2((phase * 180) / Math.PI + 90)
     }
   );
 }
@@ -743,9 +731,22 @@ function personMarkup(kind) {
   </g>`;
 }
 
+function arcPathMarkup(center, radius, fromDeg, toDeg) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const [cx, cy] = center;
+  const x1 = cx + radius * Math.cos(rad(fromDeg));
+  const y1 = cy + radius * Math.sin(rad(fromDeg));
+  const x2 = cx + radius * Math.cos(rad(toDeg));
+  const y2 = cy + radius * Math.sin(rad(toDeg));
+  const large = Math.abs(toDeg - fromDeg) > 180 ? 1 : 0;
+  const sweep = toDeg > fromDeg ? 1 : 0;
+  return `M${round2(x1)} ${round2(y1)} A${radius} ${radius} 0 ${large} ${sweep} ${round2(x2)} ${round2(y2)}`;
+}
+
 function machineMarkup(kind) {
   // Machine animations: weight stacks rise, sleds slide along fixed rails,
-  // carriages glide vertically. Zero lines connect the machine frame to the human.
+  // arcs and footpads ride the solved foot contact. Zero lines connect the
+  // machine frame to the human.
   const scene = SCENES[kind];
   if (!scene || !scene.machine) return "";
   const spec = scene.machine;
@@ -757,12 +758,28 @@ function machineMarkup(kind) {
       <rect class="rig-sled-plate" x="${ax - 10}" y="${ay - 9}" width="20" height="10" rx="2"/>
     </g>`;
   }
-  if (spec.kind === "carriage") {
-    return `<g class="rig-carriage" data-rig="carriage" transform="translate(0,0)">
-      <rect class="rig-carriage-body" x="242" y="28" width="24" height="34" rx="2"/>
-      <rect class="rig-carriage-pad" x="238" y="56" width="32" height="8" rx="2"/>
+
+  if (spec.kind === "footpad") {
+    // Initial placement = the solved near-foot contact at cycle start, so the
+    // static render matches the first frame.
+    const init = poseAt(kind, 0, 0);
+    const [fx, fy] = (init && init.machine && init.machine.footpad) || [190, 130];
+    return `<g class="rig-foot-pad" data-rig="footpad" transform="translate(${fx} ${fy})">
+      <rect x="-5" y="-10" width="11" height="24" rx="3"/>
     </g>`;
   }
+
+  if (spec.kind === "arc") {
+    const init = poseAt(kind, 0, 0);
+    const [fx, fy] = (init && init.machine && init.machine.arcFoot) || [172, 128];
+    return `<g class="rig-arc" data-rig="arc">
+      <path class="rig-arc-track" d="${arcPathMarkup(spec.center, spec.radius, spec.from, spec.to)}"/>
+      <g class="rig-arc-pad" data-rig="arc-pad" transform="translate(${fx} ${fy})">
+        <rect x="-5.5" y="-9" width="12" height="26" rx="4"/>
+      </g>
+    </g>`;
+  }
+
   return "";
 }
 
@@ -978,9 +995,11 @@ function applyPose(svg, els, kind, t, cycle) {
     const [ax, ay] = spec && spec.railA ? spec.railA : [224, 146];
     els.sled.setAttribute("transform", `translate(${round2(sx - ax)} ${round2(sy - ay)})`);
   }
-  if (els.carriage && machine.carriageY != null) {
-    // Carriage moves vertically
-    els.carriage.setAttribute("transform", `translate(0 ${round2(machine.carriageY - 28)})`);
+  if (els.footpad && machine.footpad) {
+    els.footpad.setAttribute("transform", `translate(${machine.footpad[0]} ${machine.footpad[1]})`);
+  }
+  if (els["arc-pad"] && machine.arcFoot) {
+    els["arc-pad"].setAttribute("transform", `translate(${machine.arcFoot[0]} ${machine.arcFoot[1]})`);
   }
   // Cardio machine animations
   if (els.belt && machine.belt != null) {

@@ -125,6 +125,8 @@ h1 em { color: var(--orange); font-weight: 400; }
 .next-content { display: grid; height: 284px; grid-template-columns: 1fr 240px; align-items: center; }
 .next-copy { position: relative; z-index: 1; padding-top: 3px; }
 .session-tag { display: inline-block; margin-bottom: 14px; padding: 6px 9px; border-radius: 4px; background: var(--soft); color: var(--green); font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.suggested, .picker-option-badge { display: inline-block; vertical-align: middle; margin-right: 3px; padding: 3px 7px; border-radius: 999px; background: var(--orange-soft); color: var(--orange); font-size: 8px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; white-space: nowrap; }
+.picker-option-badge { margin-left: 7px; }
 .next-copy h2 { margin: 0 0 9px; font-family: "DM Serif Display", Georgia, serif; font-size: 34px; font-weight: 400; letter-spacing: -.5px; line-height: 1.07; }
 .next-copy p { max-width: 300px; margin-bottom: 13px; color: var(--body); font-size: 10px; line-height: 1.65; }
 .next-meta { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; color: var(--green); font-size: 9px; }
@@ -449,9 +451,11 @@ h1 em { color: var(--orange); font-weight: 400; }
 /* Strength machine animated parts */
 .rig-sled { transform-origin: center center; }
 .rig-sled-plate { fill: var(--body); opacity: 0.85; }
-.rig-carriage { transform-origin: center center; }
-.rig-carriage-body { fill: var(--muted); stroke: var(--line); stroke-width: 2; }
-.rig-carriage-pad { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
+.rig-foot-pad { transform-origin: center center; }
+.rig-foot-pad rect { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
+.rig-arc-track { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.rig-arc-pad { transform-origin: center center; }
+.rig-arc-pad rect { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
 
 .rig-person .rig-limb { fill: none; stroke: var(--green); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .rig-person .rig-far { opacity: .45; }
