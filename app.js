@@ -1478,6 +1478,20 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     document.getElementById("settings-dialog").showModal();
   }
 
+  function updateRecommendationPreview() {
+    const preview = document.getElementById("settings-recommendation-preview");
+    if (!preview) return;
+    const level = sanitizeExperienceLevel(document.getElementById("settings-experience-level").value);
+    const location = sanitizeTrainingLocation(document.getElementById("settings-training-location").value);
+    const recommendation = getPlanRecommendation(level, location, getDefaultTrainingStyle(location));
+    const dayLabel = recommendation.suggestedTarget >= 4 ? "up to 4-day" : "3-day";
+    const focus = location === "home"
+      ? (recommendation.defaultStyle === "bodyweight" ? "bodyweight" : "home strength")
+      : "gym machines &amp; free weights";
+    const article = level === "beginner" ? "a" : "an";
+    preview.innerHTML = `<strong>Suggested:</strong> ${dayLabel} full-body routine tailored for ${article} ${esc(level)} ${focus} setup. ${esc(recommendation.notes[0])}`;
+  }
+
   function updateProfileSafetyNote() {
     const age = Number(document.getElementById("profile-age").value);
     const selected = [...document.querySelectorAll("[data-health-consideration]:checked")].map((input) => input.dataset.healthConsideration);
@@ -1750,6 +1764,10 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       void loadFeedback(true);
       return;
     }
+    if (event.target.id === "settings-experience-level" || event.target.id === "settings-training-location") {
+      updateRecommendationPreview();
+      return;
+    }
     if (event.target.matches("[data-health-consideration]")) {
       const selectedId = event.target.dataset.healthConsideration;
       if (event.target.checked && selectedId === "none") {
@@ -1811,6 +1829,8 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     state.weight = weight;
     state.weightUnit = document.getElementById("profile-weight-unit").value === "lb" ? "lb" : "kg";
     state.healthConsiderations = [...document.querySelectorAll("[data-health-consideration]:checked")].map((input) => input.dataset.healthConsideration);
+    state.experienceLevel = sanitizeExperienceLevel(document.getElementById("settings-experience-level").value);
+    state.trainingLocation = sanitizeTrainingLocation(document.getElementById("settings-training-location").value);
     selectedPlanDay = getSchedule()[0];
     saveState();
     document.getElementById("settings-dialog").close();
