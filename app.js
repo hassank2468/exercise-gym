@@ -1639,7 +1639,7 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       openSettings();
       return;
     }
-    if (target.id === "open-safety") {
+    if (target.id === "open-safety" || target.id === "open-safety-dialog-btn") {
       document.getElementById("safety-dialog").showModal();
       return;
     }

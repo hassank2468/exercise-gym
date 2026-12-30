@@ -408,7 +408,7 @@ h1 em { color: var(--orange); font-weight: 400; }
 .demo-svg .person { fill: none; stroke: #d6815b; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .demo-svg .head { fill: #e7a27c; stroke: #a9674d; stroke-width: 1; }
 .demo-svg .weight { fill: #dca473; stroke: #b47a50; stroke-width: 1.5; }
-.demo-svg .moving { transform-box: fill-box; transform-origin: center; animation: demo-pull 2.4s ease-in-out infinite alternate; }
+.demo-svg .moving { transform-box: fill-box; transform-origin: center; animation: demo-walk 4s ease-in-out infinite; }
 .animation-paused, .animation-paused * { animation-play-state: paused !important; }
 .demo-svg .moving-leg { transform-box: fill-box; transform-origin: top center; animation: demo-leg 2.4s ease-in-out infinite alternate; }
 .demo-svg-exercise .demo-machine { fill: none; stroke: #54755e; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
@@ -419,10 +419,11 @@ h1 em { color: var(--orange); font-weight: 400; }
 .demo-svg-exercise .demo-pants { fill: none; stroke: #476c56; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .demo-svg-exercise .demo-person { fill: none; stroke: #476c56; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .demo-svg-exercise .demo-limb { fill: none; stroke: #d6815b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-.demo-svg-exercise .demo-joint { fill: #e9aa81; stroke: #a9674d; stroke-width: 1.3; }
-.demo-svg-exercise .demo-active { fill: none; stroke: #d37753; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.demo-svg-exercise .demo-joint { fill: #e9aa81; stroke: #a9674d; stroke-width: 1.3; animation: joint-pulse 4.8s ease-in-out infinite; }
+.demo-svg-exercise .demo-active { fill: none; stroke: #d37753; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.demo-svg-exercise .demo-active.animate { animation: active-trace 4.8s ease-in-out infinite; }
 .demo-svg-exercise .demo-pulley { fill: #fffefa; stroke: #718b73; stroke-width: 3; }
-.demo-moving { transform-box: view-box; animation-duration: 3.8s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.demo-moving { transform-box: view-box; animation-duration: 4.8s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
 .demo-pulldown { animation-name: demo-pulldown; }
 .demo-press { animation-name: demo-press; }
 .demo-leg-press { animation-name: demo-leg-press; }
@@ -444,37 +445,57 @@ h1 em { color: var(--orange); font-weight: 400; }
 .demo-wall-pushup { animation-name: demo-wall-pushup; }
 .demo-glute-bridge { animation-name: demo-glute-bridge; }
 .demo-bench-press { animation-name: demo-bench-press; }
+.demo-boxer-step { transform-origin: 123px 100px; animation-name: demo-boxer-step; }
+.demo-boxer-jab { transform-origin: 133px 73px; animation-name: demo-boxer-jab; }
+.demo-boxer-cross { transform-origin: 132px 74px; animation-name: demo-boxer-cross; }
+.demo-bird-dog { transform-origin: 115px 108px; animation-name: demo-bird-dog; }
+.demo-calf-raise { transform-origin: 121px 109px; animation-name: demo-calf-raise; }
+.demo-dead-bug { transform-origin: 112px 133px; animation-name: demo-dead-bug; }
+.demo-wall-hinge { transform-origin: 124px 101px; animation-name: demo-wall-hinge; }
+.demo-chair-squat { transform-origin: 124px 110px; animation-name: demo-chair-squat; }
 .demo-guide-kicker, .demo-guide-return { fill: #879687; font-family: "DM Sans", sans-serif; font-size: 7px; font-weight: 700; letter-spacing: .8px; }
 .demo-guide-action { fill: #345b44; font-family: "DM Sans", sans-serif; font-size: 10px; font-weight: 700; }
-.demo-guide-path { fill: none; stroke: #cc7959; stroke-width: 2.5; stroke-dasharray: 4 5; stroke-linecap: round; animation: guide-flow 1s linear infinite; }
-.demo-guide-head { fill: none; stroke: #cc7959; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.demo-guide-path { fill: none; stroke: #cc7959; stroke-width: 2.5; stroke-dasharray: 4 5; stroke-linecap: round; animation: guide-flow 4.8s ease-in-out infinite; }
+.demo-guide-head { fill: #cc7959; animation: guide-pulse 4.8s ease-in-out infinite; }
 .demo-guide-joint { fill: #9c684b; font-family: "DM Sans", sans-serif; font-size: 5.8px; font-weight: 700; letter-spacing: .45px; }
 .joint-comfort-note { display: flex; align-items: flex-start; gap: 8px; margin: 9px 0 0; padding: 9px 10px; border-left: 2px solid #d59a70; border-radius: 0 5px 5px 0; background: #f8f2e9; }
 .joint-comfort-note > span { flex: 0 0 auto; color: #b97955; font-size: 12px; }
 .joint-comfort-note p { margin: 0; color: #786f62; font-size: 8px; line-height: 1.55; }
 .joint-comfort-note strong { color: #5f6657; }
-@keyframes demo-pulldown { 0%, 12%, 90%, 100% { transform: translateY(0); } 42%, 56% { transform: translateY(25px); } }
-@keyframes demo-press { 0%, 12%, 90%, 100% { transform: translateX(0); } 42%, 56% { transform: translateX(25px); } }
-@keyframes demo-leg-press { 0%, 12%, 90%, 100% { transform: translateX(0); } 42%, 56% { transform: translateX(14px); } }
-@keyframes demo-row { 0%, 12%, 90%, 100% { transform: translateX(0); } 42%, 56% { transform: translateX(-24px); } }
-@keyframes demo-curl { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(-55deg); } }
-@keyframes demo-leg-curl { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(-34deg); } }
-@keyframes demo-shoulder { 0%, 12%, 90%, 100% { transform: translateY(0); } 42%, 56% { transform: translateY(-17px); } }
-@keyframes demo-pressdown { 0%, 12%, 90%, 100% { transform: translateY(0); } 42%, 56% { transform: translateY(18px); } }
-@keyframes demo-dumbbell-curl { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(-50deg); } }
-@keyframes demo-goblet { 0%, 12%, 90%, 100% { transform: translateY(0); } 42%, 56% { transform: translateY(15px); } }
-@keyframes demo-floor-press { 0%, 12%, 90%, 100% { transform: translateY(20px); } 42%, 56% { transform: translateY(-10px); } }
-@keyframes demo-leg-extension { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(-45deg); } }
-@keyframes demo-pec-deck { 0%, 12%, 90%, 100% { transform: scaleX(1); } 42%, 56% { transform: scaleX(.48); } }
-@keyframes demo-hip-abductor { 0%, 12%, 90%, 100% { transform: scaleX(.82); } 42%, 56% { transform: scaleX(1.18); } }
-@keyframes demo-lateral-left { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(42deg); } }
-@keyframes demo-lateral-right { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(-42deg); } }
-@keyframes demo-supported-row { 0%, 12%, 90%, 100% { transform: translateY(0); } 42%, 56% { transform: translateY(-18px); } }
-@keyframes demo-romanian-deadlift { 0%, 12%, 90%, 100% { transform: rotate(0); } 42%, 56% { transform: rotate(22deg); } }
-@keyframes demo-wall-pushup { 0%, 12%, 90%, 100% { transform: translateX(0); } 42%, 56% { transform: translateX(8px); } }
-@keyframes demo-glute-bridge { 0%, 12%, 90%, 100% { transform: translateY(8px); } 42%, 56% { transform: translateY(-8px); } }
-@keyframes demo-bench-press { 0%, 12%, 90%, 100% { transform: translateY(18px); } 42%, 56% { transform: translateY(-7px); } }
-@keyframes guide-flow { to { stroke-dashoffset: -18; } }
+@keyframes demo-pulldown { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(25px); } 50% { transform: translateY(25px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-press { 0%, 100% { transform: translateX(0); } 12% { transform: translateX(0); } 38% { transform: translateX(25px); } 50% { transform: translateX(25px); } 75% { transform: translateX(0); } 90% { transform: translateX(0); } }
+@keyframes demo-leg-press { 0%, 100% { transform: translate(0, 0); } 12% { transform: translate(0, 0); } 38% { transform: translate(14px, -8px); } 50% { transform: translate(14px, -8px); } 75% { transform: translate(0, 0); } 90% { transform: translate(0, 0); } }
+@keyframes demo-row { 0%, 100% { transform: translateX(0); } 12% { transform: translateX(0); } 38% { transform: translateX(-24px); } 50% { transform: translateX(-24px); } 75% { transform: translateX(0); } 90% { transform: translateX(0); } }
+@keyframes demo-curl { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-55deg); } 50% { transform: rotate(-55deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-leg-curl { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-34deg); } 50% { transform: rotate(-34deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-shoulder { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(-17px); } 50% { transform: translateY(-17px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-pressdown { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(18px); } 50% { transform: translateY(18px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-dumbbell-curl { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-50deg); } 50% { transform: rotate(-50deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-goblet { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(15px); } 50% { transform: translateY(15px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-floor-press { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(-10px); } 50% { transform: translateY(-10px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-leg-extension { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-45deg); } 50% { transform: rotate(-45deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-pec-deck { 0%, 100% { transform: scaleX(1); } 12% { transform: scaleX(1); } 38% { transform: scaleX(.48); } 50% { transform: scaleX(.48); } 75% { transform: scaleX(1); } 90% { transform: scaleX(1); } }
+@keyframes demo-hip-abductor { 0%, 100% { transform: scaleX(.9); } 12% { transform: scaleX(.9); } 38% { transform: scaleX(1.15); } 50% { transform: scaleX(1.15); } 75% { transform: scaleX(.9); } 90% { transform: scaleX(.9); } }
+@keyframes demo-lateral-left { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(42deg); } 50% { transform: rotate(42deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-lateral-right { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-42deg); } 50% { transform: rotate(-42deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-supported-row { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(-18px); } 50% { transform: translateY(-18px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-romanian-deadlift { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(22deg); } 50% { transform: rotate(22deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-wall-pushup { 0%, 100% { transform: translateX(0); } 12% { transform: translateX(0); } 38% { transform: translateX(8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(0); } 90% { transform: translateX(0); } }
+@keyframes demo-glute-bridge { 0%, 100% { transform: translateY(8px); } 12% { transform: translateY(8px); } 38% { transform: translateY(-8px); } 50% { transform: translateY(-8px); } 75% { transform: translateY(8px); } 90% { transform: translateY(8px); } }
+@keyframes demo-bench-press { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(-10px); } 50% { transform: translateY(-10px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes demo-boxer-step { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(7px); } 50% { transform: translateX(0); } 75% { transform: translateX(-7px); } }
+@keyframes demo-boxer-jab { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(0); } 45% { transform: translateX(13px); } 55% { transform: translateX(13px); } 80% { transform: translateX(0); } }
+@keyframes demo-boxer-cross { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(0); } 45% { transform: translateX(9px); } 55% { transform: translateX(9px); } 80% { transform: translateX(0); } }
+@keyframes demo-bird-dog { 0%, 100% { transform: translate(0, 0); } 12% { transform: translate(0, 0); } 38% { transform: translate(6px, -4px); } 50% { transform: translate(6px, -4px); } 75% { transform: translate(0, 0); } 90% { transform: translate(0, 0); } }
+@keyframes demo-calf-raise { 0%, 100% { transform: translateY(3px); } 12% { transform: translateY(3px); } 38% { transform: translateY(-4px); } 50% { transform: translateY(-4px); } 75% { transform: translateY(3px); } 90% { transform: translateY(3px); } }
+@keyframes demo-dead-bug { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(-5deg); } 50% { transform: rotate(-5deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-wall-hinge { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(0); } 38% { transform: rotate(10deg); } 50% { transform: rotate(10deg); } 75% { transform: rotate(0); } 90% { transform: rotate(0); } }
+@keyframes demo-chair-squat { 0%, 100% { transform: translateY(0); } 12% { transform: translateY(0); } 38% { transform: translateY(12px); } 50% { transform: translateY(12px); } 75% { transform: translateY(0); } 90% { transform: translateY(0); } }
+@keyframes active-trace { 0%, 10%, 95%, 100% { opacity: 0; stroke-dashoffset: 40; } 15%, 85% { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes guide-flow { 0%, 10%, 90%, 100% { stroke-dashoffset: 18; opacity: 0.4; } 20%, 80% { stroke-dashoffset: -18; opacity: 1; } }
+@keyframes guide-pulse { 0%, 10%, 90%, 100% { opacity: 0.5; transform: scale(1); } 35%, 55% { opacity: 1; transform: scale(1.3); } }
+@keyframes joint-pulse { 0%, 10%, 90%, 100% { opacity: 0.6; transform: scale(1); } 35%, 55% { opacity: 1; transform: scale(1.5); } }
+@keyframes demo-walk { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(3px); } 50% { transform: translateX(0); } 75% { transform: translateX(-3px); } }
 .demo-caption { position: absolute; right: 12px; bottom: 9px; color: #728374; font-size: 7px; font-weight: 700; letter-spacing: .8px; }
 .form-cues { margin-top: 17px; }
 .form-cues .eyebrow { margin-bottom: 10px; }
