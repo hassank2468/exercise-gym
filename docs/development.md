@@ -19,6 +19,33 @@ Set `config.js` from `config.example.js` only for local auth testing. Keep crede
 3. If runtime modules are added, confirm `.github/workflows/deploy.yml` copies them.
 4. If the schema changes, add a new migration and database test; do not make Pages deployment apply it.
 
+## Feedback-to-GitHub mirroring
+
+New rows in `app_feedback` are mirrored to GitHub issues (label `feedback`) so
+the coding agent can read and act on user feedback. The pipeline is:
+
+`app_feedback` INSERT → `mirror_feedback_to_github()` trigger → `pg_net` HTTP
+POST → `feedback-github` edge function → GitHub issues API.
+
+One-time setup (project owner only):
+
+1. Apply the migration `supabase/migrations/20261230120000_feedback_github_mirror.sql`.
+2. Deploy `supabase/functions/feedback-github` with JWT verification disabled
+   (the shared secret header is the authorization), for example:
+   `supabase functions deploy feedback-github --no-verify-jwt`.
+3. Set edge function secrets:
+   - `FEEDBACK_WEBHOOK_SECRET` — any long random string.
+   - `GITHUB_TOKEN` — a fine-grained PAT limited to `hassank2468/exercise-gym`
+     with **Issues: Read and write** only.
+4. Store the same webhook secret in the database vault so the trigger can sign
+   its calls (run once in the SQL editor):
+   `select supabase_vault.vault.create_secret('<FEEDBACK_WEBHOOK_SECRET>', 'feedback_webhook_secret');`
+
+The trigger function is `security definer` and executes only via the trigger;
+client roles have no execute grant. Until the vault secret exists, inserts
+succeed and the mirror is skipped with a warning. Database tests:
+`supabase/tests/feedback_github_mirror_test.sql`.
+
 ## Release history
 
 Update `src/data/release-history.js` for every app release. Keep entries newest-first, record the source instant as UTC ISO 8601, and derive `APP_VERSION` from the newest entry. Minor versions increment the decimal; major versions increment the integer. User-facing release times are localized at render time and are not deployment timestamps.
