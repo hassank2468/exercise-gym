@@ -5,7 +5,7 @@ import { formatDate, formatDateTime, formatTimestamp, getUserTimeZone, toDateKey
 import { escapeHtml as esc } from "./src/lib/html.js";
 import { renderCardioDemo, renderMobilityDemo, renderExerciseDemo } from "./src/ui/exercise-demos.js";
 import { createFeedbackRepository } from "./src/services/feedback-repository.js";
-import { FEEDBACK_SECTIONS, findFeedbackSubsection, formatFeedbackLocation } from "./src/data/feedback-sections.js";
+import { ANY_AREA_ID, FEEDBACK_SECTIONS, GENERAL_ELEMENT_LABEL, formatFeedbackLocation } from "./src/data/feedback-sections.js";
 import { createProgressRepository } from "./src/services/progress-repository.js";
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
@@ -1900,15 +1900,28 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       return;
     }
     subsectionSelect.disabled = false;
-    fillFeedbackSelect(subsectionSelect, section.subsections, "Choose an area…", subsectionSelect.value);
-    const subsection = section.subsections.find((entry) => entry.id === subsectionSelect.value) || null;
-    if (!subsection) {
+    fillFeedbackSelect(
+      subsectionSelect,
+      [{ id: ANY_AREA_ID, label: "Any part of this section" }, ...section.subsections],
+      "Choose an area…",
+      subsectionSelect.value
+    );
+    const subsection = section.subsections.find((entry) => subsectionSelect.value !== ANY_AREA_ID && entry.id === subsectionSelect.value) || null;
+    if (subsectionSelect.value !== ANY_AREA_ID && !subsection) {
       fillFeedbackSelect(elementSelect, [], "Choose an element (optional)…");
       elementSelect.disabled = true;
       return;
     }
     elementSelect.disabled = false;
-    fillFeedbackSelect(elementSelect, subsection.elements.map((label) => ({ id: label, label })), "Choose an element (optional)…", elementSelect.value);
+    const elements = subsection
+      ? subsection.elements.map((label) => ({ id: label, label }))
+      : [];
+    fillFeedbackSelect(
+      elementSelect,
+      [{ id: GENERAL_ELEMENT_LABEL, label: GENERAL_ELEMENT_LABEL }, ...elements],
+      "Choose an element (optional)…",
+      elementSelect.value
+    );
   }
 
   document.getElementById("feedback-section").addEventListener("change", () => {

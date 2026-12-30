@@ -2,7 +2,21 @@
 // subsections name a screen area, and elements point at the concrete piece
 // so feedback lands in the right place without free-typing the location.
 
+export const ANY_AREA_ID = "any";
+export const GENERAL_ELEMENT_LABEL = "General";
+
 export const FEEDBACK_SECTIONS = [
+  {
+    id: "general",
+    label: "General (whole app)",
+    subsections: [
+      { id: "multiple-areas", label: "Spans multiple areas", elements: ["Consistency between areas", "Overall feel", "Something else"] },
+      { id: "design", label: "Look & feel", elements: ["Colors & theme", "Text & font size", "Spacing & layout", "Something else"] },
+      { id: "performance", label: "Speed & reliability", elements: ["Loading speed", "Errors & crashes", "Something else"] },
+      { id: "content", label: "Content & guidance", elements: ["Accuracy", "Wording", "Safety guidance", "Something else"] },
+      { id: "navigation", label: "Navigation", elements: ["Menus & tabs", "Back buttons", "Something else"] }
+    ]
+  },
   {
     id: "home",
     label: "Home & dashboard",
@@ -84,12 +98,15 @@ export function findFeedbackSubsection(sectionId, subsectionId) {
 }
 
 // Builds a compact "Section › Subsection › Element" label for stored feedback.
+// "Any part of this section" and the "General" element are deliberately
+// omitted from the label so broad feedback stays broad.
 export function formatFeedbackLocation(sectionId, subsectionId, element) {
   const section = findFeedbackSection(sectionId);
   if (!section) return "";
   const subsection = findFeedbackSubsection(sectionId, subsectionId);
   const parts = [section.label];
-  if (subsection) parts.push(subsection.label);
-  if (typeof element === "string" && element.trim()) parts.push(element.trim());
+  if (subsection && subsectionId !== ANY_AREA_ID) parts.push(subsection.label);
+  const trimmedElement = typeof element === "string" ? element.trim() : "";
+  if (trimmedElement && trimmedElement !== GENERAL_ELEMENT_LABEL) parts.push(trimmedElement);
   return parts.join(" › ");
 }

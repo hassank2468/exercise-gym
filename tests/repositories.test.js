@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createFeedbackRepository } from "../src/services/feedback-repository.js";
 import { createProgressRepository } from "../src/services/progress-repository.js";
-import { FEEDBACK_SECTIONS, findFeedbackSubsection, formatFeedbackLocation } from "../src/data/feedback-sections.js";
+import { ANY_AREA_ID, FEEDBACK_SECTIONS, GENERAL_ELEMENT_LABEL, findFeedbackSection, findFeedbackSubsection, formatFeedbackLocation } from "../src/data/feedback-sections.js";
 
 function createFakeClient(result = { data: [], error: null }) {
   const calls = [];
@@ -90,6 +90,15 @@ test("feedback sections cascade section to subsection to element", () => {
   assert.equal(formatFeedbackLocation("nope", "next-session"), "");
   assert.equal(formatFeedbackLocation("home", "safety-banner", "Text & font size"), "Home & dashboard › Safety banner › Text & font size");
   assert.equal(formatFeedbackLocation("home", "safety-banner"), "Home & dashboard › Safety banner");
+});
+
+test("general and any-area options keep feedback location broad", () => {
+  const general = findFeedbackSection("general");
+  assert.ok(general, "a whole-app section exists");
+  assert.ok(general.subsections.some((entry) => entry.id === "multiple-areas"));
+  assert.equal(formatFeedbackLocation("home", ANY_AREA_ID), "Home & dashboard");
+  assert.equal(formatFeedbackLocation("general", "design", GENERAL_ELEMENT_LABEL), "General (whole app) › Look & feel");
+  assert.equal(formatFeedbackLocation("workout", "exercise-view", "General"), "Workout session › Exercise walkthrough");
 });
 
 test("feedback review updates accept only recognized statuses", () => {
