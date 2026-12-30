@@ -82,8 +82,9 @@ export const FEEDBACK_STATUSES = [
   { value: "open", label: "Open" },
   { value: "under_review", label: "Under review" },
   { value: "planned", label: "Planned" },
+  { value: "accepted", label: "Accepted" },
   { value: "deployed", label: "Deployed" },
-  { value: "cancelled", label: "Cancelled" }
+  { value: "cancelled", label: "Not accepted" }
 ];
 export const FEEDBACK_CATEGORIES = {
   bug: "Something isn't working",

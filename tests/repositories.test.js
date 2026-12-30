@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createFeedbackRepository } from "../src/services/feedback-repository.js";
 import { createProgressRepository } from "../src/services/progress-repository.js";
+import { FEEDBACK_SECTIONS, findFeedbackSubsection, formatFeedbackLocation } from "../src/data/feedback-sections.js";
 
 function createFakeClient(result = { data: [], error: null }) {
   const calls = [];
@@ -53,6 +54,42 @@ test("feedback submission allowlists fields and trims bounded text", async () =>
     body: "Please add a simple warm-up guide."
   });
   assert.throws(() => repository.submit({ userId: "user-1", title: "No", category: "idea", body: "Valid enough body" }), RangeError);
+});
+
+test("feedback submission includes a bounded location label when provided", async () => {
+  const client = createFakeClient();
+  const repository = createFeedbackRepository(client);
+  await repository.submit({
+    userId: "user-1",
+    title: "Bigger fonts",
+    category: "improvement",
+    body: "Safety text is hard to read on mobile.",
+    location: "  Home & dashboard › Safety banner  "
+  });
+  const insert = client.calls.find(([name]) => name === "insert")[1];
+  assert.equal(insert.location, "Home & dashboard › Safety banner");
+  assert.throws(() => repository.submit({
+    userId: "user-1",
+    title: "Bigger fonts",
+    category: "improvement",
+    body: "Safety text is hard to read on mobile.",
+    location: "x".repeat(161)
+  }), RangeError);
+});
+
+test("feedback sections cascade section to subsection to element", () => {
+  assert.ok(FEEDBACK_SECTIONS.length >= 5);
+  for (const section of FEEDBACK_SECTIONS) {
+    assert.ok(section.subsections.length, `${section.id} has subsections`);
+    for (const subsection of section.subsections) {
+      assert.ok(subsection.elements.length, `${subsection.id} has elements`);
+    }
+  }
+  assert.equal(findFeedbackSubsection("home", "nope"), null);
+  assert.equal(findFeedbackSubsection("nope", "next-session"), null);
+  assert.equal(formatFeedbackLocation("nope", "next-session"), "");
+  assert.equal(formatFeedbackLocation("home", "safety-banner", "Text & font size"), "Home & dashboard › Safety banner › Text & font size");
+  assert.equal(formatFeedbackLocation("home", "safety-banner"), "Home & dashboard › Safety banner");
 });
 
 test("feedback review updates accept only recognized statuses", () => {

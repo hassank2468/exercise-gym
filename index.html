@@ -313,6 +313,18 @@
                 <option value="improvement">Improve something</option>
                 <option value="other">Something else</option>
               </select>
+              <label class="field-label" for="feedback-section">Where does this apply? <span>Pick the area</span></label>
+              <select id="feedback-section" name="section" required>
+                <option value="">Choose a section…</option>
+              </select>
+              <label class="field-label" for="feedback-subsection">Area detail <span>Pick the part</span></label>
+              <select id="feedback-subsection" name="subsection" required disabled>
+                <option value="">Choose a section first…</option>
+              </select>
+              <label class="field-label" for="feedback-element">Element <span>Optional</span></label>
+              <select id="feedback-element" name="element" disabled>
+                <option value="">Choose an element (optional)…</option>
+              </select>
               <label class="field-label" for="feedback-title">Short title <span>4–120 characters</span></label>
               <input id="feedback-title" name="title" type="text" minlength="4" maxlength="120" required placeholder="e.g. Add a beginner bodyweight plan">
               <label class="field-label" for="feedback-body">Tell us a little more <span>10–2,000 characters</span></label>
@@ -331,8 +343,9 @@
                     <option value="open">Open</option>
                     <option value="under_review">Under review</option>
                     <option value="planned">Planned</option>
+                    <option value="accepted">Accepted</option>
                     <option value="deployed">Deployed</option>
-                    <option value="cancelled">Cancelled</option>
+                    <option value="cancelled">Not accepted</option>
                   </select>
                   <button class="button button-outline" id="refresh-feedback" type="button" aria-label="Refresh feedback board">Refresh</button>
                 </div>

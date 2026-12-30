@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 select has_table('public', 'app_feedback', 'shared feedback table exists');
 
@@ -55,9 +55,20 @@ select ok(
 );
 
 select ok(
-  (select count(*) = 5 from pg_constraint
+  (select count(*) = 6 from pg_constraint
    where conrelid = 'public.app_feedback'::regclass and contype = 'c'),
-  'category, status, and field-length constraints exist'
+  'category, status, location, and field-length constraints exist'
+);
+
+select ok(
+  has_table_privilege('anon', 'public.app_feedback_agent', 'select')
+  and not exists (
+    select 1 from pg_attribute
+    where attrelid = 'public.app_feedback_agent'::regclass
+      and attname in ('user_id', 'created_at')
+      and not attisdropped
+  ),
+  'agent view is readable and omits user identity columns'
 );
 
 select * from finish();

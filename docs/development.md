@@ -24,12 +24,16 @@ Set `config.js` from `config.example.js` only for local auth testing. Keep crede
 Feedback can reach the coding agent through either route:
 
 1. **Agent view (preferred):** apply
-   `supabase/migrations/20261230121000_feedback_board_agent_view.sql`. It
-   exposes a read-only `public.app_feedback_agent` view (title, category,
-   body, status, owner response; no user IDs) to the Data API `anon` role, so
-   an agent can read feedback with the public publishable key. This makes
-   feedback content publicly readable — apply it only if that trade-off is
-   acceptable.
+   `supabase/migrations/20261230121000_feedback_board_agent_view.sql` and then
+   `supabase/migrations/20261230122000_feedback_location_and_accepted.sql`
+   (which recreates the view with the `location` column). The view exposes
+   title, category, body, location, status, and owner response — no user IDs —
+   to the Data API `anon` role, so an agent can read feedback with the public
+   publishable key. This makes feedback content publicly readable — apply it
+   only if that trade-off is acceptable. The same migration adds an `accepted`
+   review status and an optional `location` label produced by the cascading
+   Section › Area › Element dropdowns in the feedback form
+   (`src/data/feedback-sections.js`).
 2. **Supabase MCP server:** `.mcp.json` defines the hosted Supabase MCP server
    scoped to this project. After signing in through the app's MCP settings,
    agents can query `app_feedback` directly with full user context.

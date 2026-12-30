@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, formatTimestamp, getUserTimeZone, toDateKey
 import { escapeHtml as esc } from "./src/lib/html.js";
 import { renderCardioDemo, renderMobilityDemo, renderExerciseDemo } from "./src/ui/exercise-demos.js";
 import { createFeedbackRepository } from "./src/services/feedback-repository.js";
+import { FEEDBACK_SECTIONS, findFeedbackSubsection, formatFeedbackLocation } from "./src/data/feedback-sections.js";
 import { createProgressRepository } from "./src/services/progress-repository.js";
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
@@ -556,6 +557,19 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     `).join("");
   }
 
+  function reviewHint(statusValue) {
+    if (statusValue === "accepted") return `Tip: name the release it is accepted into, e.g. “Accepted in v${APP_VERSION}”.`;
+    if (statusValue === "deployed") return `Tip: name the release it shipped in, e.g. “Deployed in v${APP_VERSION}”.`;
+    if (statusValue === "cancelled") return "Tip: briefly explain why this is not accepted so the member understands.";
+    return "Optional note visible to signed-in members.";
+  }
+
+  function reviewPlaceholder(statusValue) {
+    if (statusValue === "accepted" || statusValue === "deployed") return `e.g. Accepted in v${APP_VERSION} — thank you!`;
+    if (statusValue === "cancelled") return "e.g. Not accepted: this would make routines harder for beginners.";
+    return "Share a progress note or response…";
+  }
+
   function renderFeedback() {
     const list = document.getElementById("feedback-list");
     const statusMessage = document.getElementById("feedback-status-message");
@@ -590,16 +604,20 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
         ? `<div class="feedback-review"><label class="field-label">App owner review
               <select class="feedback-review-status" aria-label="Status for ${esc(item.title)}">${FEEDBACK_STATUSES.map((entry) => `<option value="${entry.value}"${entry.value === status.value ? " selected" : ""}>${entry.label}</option>`).join("")}</select>
             </label>
-            <label class="field-label">Owner update <span>Optional · visible to signed-in members</span>
-              <textarea class="feedback-review-response" maxlength="2000" rows="3" placeholder="Share a progress note or response…">${esc(ownerResponse)}</textarea>
+            <p class="feedback-review-hint" data-review-hint>${esc(reviewHint(status.value))}</p>
+            <label class="field-label">Owner update <span>Visible to signed-in members</span>
+              <textarea class="feedback-review-response" maxlength="2000" rows="3" placeholder="${esc(reviewPlaceholder(status.value))}">${esc(ownerResponse)}</textarea>
             </label>
             <button class="button button-outline feedback-review-save" data-save-feedback-review>Save owner review</button>
           </div>`
         : ownerResponse
           ? `<div class="feedback-owner-response"><strong>App owner update</strong><p>${esc(ownerResponse)}</p></div>`
           : "";
+      const location = typeof item.location === "string" && item.location.trim()
+        ? `<span class="feedback-location">${esc(item.location)}</span>`
+        : "";
       return `<article class="card feedback-item" data-feedback-id="${esc(item.id)}">
-        <div class="feedback-item-top"><span class="feedback-category">${esc(category)}</span><span class="feedback-status status-${esc(status.value)}">${esc(status.label)}</span></div>
+        <div class="feedback-item-top"><span class="feedback-category">${esc(category)}</span>${location}<span class="feedback-status status-${esc(status.value)}">${esc(status.label)}</span></div>
         <h3>${esc(item.title)}</h3>
         <p class="feedback-body">${esc(item.body)}</p>
         <div class="feedback-meta"><span>${item.user_id === currentUser.id ? "Your feedback" : "Community member"}</span><time datetime="${esc(item.created_at)}">${esc(formatDateTime(item.created_at))}</time></div>
@@ -652,6 +670,11 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     const title = document.getElementById("feedback-title").value.trim();
     const category = document.getElementById("feedback-category").value;
     const body = document.getElementById("feedback-body").value.trim();
+    const location = formatFeedbackLocation(
+      document.getElementById("feedback-section").value,
+      document.getElementById("feedback-subsection").value,
+      document.getElementById("feedback-element").value
+    );
     if (title.length < 4 || body.length < 10) {
       submitStatus.textContent = "Add a short title and at least 10 characters of detail.";
       submitStatus.classList.add("feedback-error");
@@ -665,10 +688,12 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
         userId: currentUser.id,
         title,
         category,
-        body
+        body,
+        location
       });
       if (error) throw error;
       form.reset();
+      syncFeedbackLocationSelects();
       submitStatus.textContent = "Feedback shared with signed-in members. Thank you for helping improve the app.";
       await loadFeedback(true);
     } catch (error) {
@@ -684,12 +709,26 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     return isAnonymousSession(currentUser, currentSession);
   }
 
+  document.getElementById("feedback-list").addEventListener("change", (event) => {
+    if (!event.target.classList.contains("feedback-review-status")) return;
+    const review = event.target.closest(".feedback-review");
+    if (!review) return;
+    const hint = review.querySelector("[data-review-hint]");
+    const response = review.querySelector(".feedback-review-response");
+    if (hint) hint.textContent = reviewHint(event.target.value);
+    if (response) response.placeholder = reviewPlaceholder(event.target.value);
+  });
+
   async function saveFeedbackReview(button) {
     if (!feedbackRepository || !currentUser || !isFeedbackAdmin()) return;
     const card = button.closest("[data-feedback-id]");
     if (!card) return;
     const status = card.querySelector(".feedback-review-status").value;
     const ownerResponse = card.querySelector(".feedback-review-response").value.trim();
+    if (status === "cancelled" && !ownerResponse) {
+      showToast("Add a short reason so the member knows why this wasn't accepted.");
+      return;
+    }
     button.disabled = true;
     try {
       const { data, error } = await feedbackRepository.updateReview({
@@ -1842,6 +1881,46 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
     event.preventDefault();
     void submitFeedback(event.currentTarget);
   });
+
+  function fillFeedbackSelect(select, entries, placeholder, selectedValue) {
+    select.innerHTML = `<option value="">${esc(placeholder)}</option>`
+      + entries.map((entry) => `<option value="${esc(entry.id)}"${entry.id === selectedValue ? " selected" : ""}>${esc(entry.label)}</option>`).join("");
+  }
+
+  function syncFeedbackLocationSelects() {
+    const sectionSelect = document.getElementById("feedback-section");
+    const subsectionSelect = document.getElementById("feedback-subsection");
+    const elementSelect = document.getElementById("feedback-element");
+    const section = FEEDBACK_SECTIONS.find((entry) => entry.id === sectionSelect.value) || null;
+    if (!section) {
+      fillFeedbackSelect(subsectionSelect, [], "Choose a section first…");
+      subsectionSelect.disabled = true;
+      fillFeedbackSelect(elementSelect, [], "Choose an element (optional)…");
+      elementSelect.disabled = true;
+      return;
+    }
+    subsectionSelect.disabled = false;
+    fillFeedbackSelect(subsectionSelect, section.subsections, "Choose an area…", subsectionSelect.value);
+    const subsection = section.subsections.find((entry) => entry.id === subsectionSelect.value) || null;
+    if (!subsection) {
+      fillFeedbackSelect(elementSelect, [], "Choose an element (optional)…");
+      elementSelect.disabled = true;
+      return;
+    }
+    elementSelect.disabled = false;
+    fillFeedbackSelect(elementSelect, subsection.elements.map((label) => ({ id: label, label })), "Choose an element (optional)…", elementSelect.value);
+  }
+
+  document.getElementById("feedback-section").addEventListener("change", () => {
+    document.getElementById("feedback-subsection").value = "";
+    document.getElementById("feedback-element").value = "";
+    syncFeedbackLocationSelects();
+  });
+  document.getElementById("feedback-subsection").addEventListener("change", () => {
+    document.getElementById("feedback-element").value = "";
+    syncFeedbackLocationSelects();
+  });
+  fillFeedbackSelect(document.getElementById("feedback-section"), FEEDBACK_SECTIONS, "Choose a section…");
 
   document.getElementById("settings-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();

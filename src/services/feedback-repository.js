@@ -1,6 +1,7 @@
 import { FEEDBACK_CATEGORIES, FEEDBACK_STATUSES } from "../data/app-data.js";
 
-const FEEDBACK_COLUMNS = "id,user_id,title,category,body,status,owner_response,created_at";
+const FEEDBACK_COLUMNS = "id,user_id,title,category,body,location,status,owner_response,created_at";
+const MAX_LOCATION_LENGTH = 160;
 const FEEDBACK_STATUS_VALUES = new Set(FEEDBACK_STATUSES.map(({ value }) => value));
 const FEEDBACK_CATEGORY_VALUES = new Set(Object.keys(FEEDBACK_CATEGORIES));
 const MAX_PAGE_SIZE = 100;
@@ -37,14 +38,22 @@ export function createFeedbackRepository(client) {
       return query.range(offset, offset + pageSize - 1);
     },
 
-    submit({ userId, title, category, body }) {
+    submit({ userId, title, category, body, location }) {
       if (typeof userId !== "string" || !userId.trim()) throw new TypeError("A signed-in user is required.");
       if (!FEEDBACK_CATEGORY_VALUES.has(category)) throw new RangeError("Feedback category is not supported.");
+      let normalizedLocation = null;
+      if (typeof location === "string" && location.trim()) {
+        normalizedLocation = location.trim();
+        if (normalizedLocation.length > MAX_LOCATION_LENGTH) {
+          throw new RangeError(`Feedback location cannot exceed ${MAX_LOCATION_LENGTH} characters.`);
+        }
+      }
       return client.from("app_feedback").insert({
         user_id: userId,
         title: requireText(title, "Feedback title", 4, 120),
         category,
-        body: requireText(body, "Feedback body", 10, 2000)
+        body: requireText(body, "Feedback body", 10, 2000),
+        ...(normalizedLocation ? { location: normalizedLocation } : {})
       });
     },
 
