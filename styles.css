@@ -435,6 +435,28 @@ h1 em { color: var(--orange); font-weight: 400; }
 .rig-pad { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
 .rig-flywheel { fill: var(--soft); stroke: var(--muted); stroke-width: 2.5; }
 
+/* Cardio machine animated parts */
+.rig-belt { transform-origin: center center; }
+.rig-belt-body { fill: var(--muted); opacity: 0.5; }
+.rig-belt-marks { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 10 10; stroke-linecap: round; }
+.rig-crank { transform-origin: center center; }
+.rig-crank-arm { fill: none; stroke: var(--muted); stroke-width: 3.5; stroke-linecap: round; }
+.rig-crank-pin { fill: var(--body); stroke: var(--ink); stroke-width: 1.2; }
+.rig-pedal { transform-origin: center center; }
+.rig-pedal-body { fill: var(--soft); stroke: var(--muted); stroke-width: 2; }
+.rig-pedal.rig-far .rig-pedal-body { opacity: 0.45; }
+
+/* Strength machine animated parts */
+.rig-sled { transform-origin: center center; }
+.rig-sled-plate { fill: var(--body); opacity: 0.85; }
+.rig-carriage { transform-origin: center center; }
+.rig-carriage-body { fill: var(--muted); stroke: var(--line); stroke-width: 2; }
+.rig-carriage-pad { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
+.rig-lever { transform-origin: center center; }
+.rig-lever-arm { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.rig-lever-handle { fill: var(--body); stroke: var(--ink); stroke-width: 1.5; }
+.rig-stack-cap { fill: var(--muted); }
+
 .rig-person .rig-limb { fill: none; stroke: var(--green); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .rig-person .rig-far { opacity: .45; }
 .rig-person .rig-torso { fill: none; stroke: var(--green); stroke-width: 11.5; stroke-linecap: round; }
