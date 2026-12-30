@@ -19,6 +19,12 @@ Set `config.js` from `config.example.js` only for local auth testing. Keep crede
 3. If runtime modules are added, confirm `.github/workflows/deploy.yml` copies them.
 4. If the schema changes, add a new migration and database test; do not make Pages deployment apply it.
 
+## Reading feedback
+
+The repo defines a Supabase MCP server in `.mcp.json` scoped to this project.
+After signing in (Settings > this project > Repository customizations > MCP
+servers), agents can query `app_feedback` directly through the MCP server.
+
 ## Feedback-to-GitHub mirroring
 
 New rows in `app_feedback` are mirrored to GitHub issues (label `feedback`) so
