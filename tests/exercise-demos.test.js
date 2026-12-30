@@ -54,6 +54,43 @@ test("demo visibility lookup works against the engine's Set-backed demo registry
   assert.equal(demoForTarget(new Set(), "a"), null);
 });
 
+test("every demo renders finite in-bounds SVG coordinates with no NaN or stray lines across the cycle", () => {
+  const sampleTimes = [0, 0.25, 0.44, 0.6, 0.9];
+  for (const exercise of LIBRARY_CATALOG) {
+    const markup = renderExerciseDemo(exercise.demo);
+    assert.doesNotMatch(markup, /\b(?:NaN|undefined|null)\b/, `${exercise.demo} markup contains invalid coordinates`);
+    assert.doesNotMatch(markup, /rig-cable/, `${exercise.demo} must not render human-machine cables`);
+    assert.doesNotMatch(markup, /opacity\(/, `${exercise.demo} must not put opacity() inside transform`);
+    for (const t of sampleTimes) {
+      const { person } = poseAt(exercise.demo, t, 0);
+      for (const [part, coords] of Object.entries(person)) {
+        for (const val of coords) {
+          assert.ok(Number.isFinite(val), `${exercise.demo}.${part} at t=${t} has non-finite value ${val}`);
+        }
+        if (coords.length === 4) {
+          assert.ok(
+            !(coords[0] === 0 && coords[1] === 0) && !(coords[2] === 0 && coords[3] === 0),
+            `${exercise.demo}.${part} at t=${t} points to (0,0): ${JSON.stringify(coords)}`
+          );
+          assert.ok(
+            coords.every((v, idx) => idx % 2 === 0 ? v > 10 && v < 310 : v > 10 && v < 185),
+            `${exercise.demo}.${part} at t=${t} out of bounds: ${JSON.stringify(coords)}`
+          );
+        }
+      }
+    }
+  }
+  for (const [name, markup] of [
+    ["cardio-A", renderCardioDemo("A", "gym")],
+    ["cardio-B", renderCardioDemo("B", "gym")],
+    ["cardio-home", renderCardioDemo("A", "home")],
+    ["mobility", renderMobilityDemo()]
+  ]) {
+    assert.doesNotMatch(markup, /\b(?:NaN|undefined|null)\b/, `${name} markup contains invalid coordinates`);
+    assert.doesNotMatch(markup, /opacity\(/, `${name} must not put opacity() inside transform`);
+  }
+});
+
 test("movement math is bounded and reachable", () => {
   assert.equal(workProgress(0), 0);
   assert.equal(workProgress(1), 0);

@@ -87,13 +87,13 @@ function armPoints(pose, bend) {
     pose.neck[1] + (pose.pelvis[1] - pose.neck[1]) * 0.08
   ];
   const elbow = solveTwoBone(shoulder[0], shoulder[1], pose.wristN[0], pose.wristN[1], UPPER_ARM, FOREARM, bend);
-  return { shoulder, elbow, wrist: [elbow.tx, elbow.ty] };
+  return { shoulder, elbow: [elbow.jx, elbow.jy], wrist: [elbow.tx, elbow.ty] };
 }
 
 function legPoints(pose, bend) {
   const hip = [pose.pelvis[0], pose.pelvis[1] + 2];
   const knee = solveTwoBone(hip[0], hip[1], pose.footN[0], pose.footN[1], THIGH, SHIN, bend);
-  return { hip, knee, foot: [knee.tx, knee.ty] };
+  return { hip, knee: [knee.jx, knee.jy], foot: [knee.tx, knee.ty] };
 }
 
 /* Shared furniture pieces. */
@@ -104,9 +104,11 @@ function stackMarkup() {
   for (let i = 0; i < 5; i += 1) {
     plates += `<rect class="rig-plate" x="259" y="${100 + i * 8.5}" width="30" height="6.5" rx="1.6"/>`;
   }
-  return `<g class="rig-stack-move" data-rig="stack">${plates}
-    <rect class="rig-stack-cap" x="257" y="95" width="34" height="4" rx="1.5"/>
-    <line class="rig-rod" x1="274" y1="95" x2="274" y2="36"/></g>`;
+  return `<g class="rig-stack-move" data-rig="stack">
+    <line class="rig-rod" x1="274" y1="95" x2="274" y2="36"/>
+    <g class="rig-stack-plates" data-rig="stack-plates">${plates}
+      <rect class="rig-stack-cap" x="257" y="95" width="34" height="4" rx="1.5"/>
+    </g></g>`;
 }
 
 const TOWER = `<path class="rig-machine" d="M250 164V28h48v136"/>
@@ -531,12 +533,12 @@ export function poseAt(kind, t, cycle = 0) {
     ],
     an1: line(armN.shoulder, armN.elbow),
     an2: line(armN.elbow, armN.wrist),
-    af1: line([armF.shoulder[0] + FAR_OFFSET[0], armF.shoulder[1] + FAR_OFFSET[1]], [armF.elbow.jx + FAR_OFFSET[0], armF.elbow.jy + FAR_OFFSET[1]]),
-    af2: line([armF.elbow.jx + FAR_OFFSET[0], armF.elbow.jy + FAR_OFFSET[1]], [armF.wrist[0] + FAR_OFFSET[0], armF.wrist[1] + FAR_OFFSET[1]]),
+    af1: line([armF.shoulder[0] + FAR_OFFSET[0], armF.shoulder[1] + FAR_OFFSET[1]], [armF.elbow[0] + FAR_OFFSET[0], armF.elbow[1] + FAR_OFFSET[1]]),
+    af2: line([armF.elbow[0] + FAR_OFFSET[0], armF.elbow[1] + FAR_OFFSET[1]], [armF.wrist[0] + FAR_OFFSET[0], armF.wrist[1] + FAR_OFFSET[1]]),
     ln1: line(legN.hip, legN.knee),
     ln2: line(legN.knee, legN.foot),
-    lf1: line([legF.hip[0] + FAR_OFFSET[0], legF.hip[1] + FAR_OFFSET[1]], [legF.knee.jx + FAR_OFFSET[0], legF.knee.jy + FAR_OFFSET[1]]),
-    lf2: line([legF.knee.jx + FAR_OFFSET[0], legF.knee.jy + FAR_OFFSET[1]], [legF.foot[0] + FAR_OFFSET[0], legF.foot[1] + FAR_OFFSET[1]])
+    lf1: line([legF.hip[0] + FAR_OFFSET[0], legF.hip[1] + FAR_OFFSET[1]], [legF.knee[0] + FAR_OFFSET[0], legF.knee[1] + FAR_OFFSET[1]]),
+    lf2: line([legF.knee[0] + FAR_OFFSET[0], legF.knee[1] + FAR_OFFSET[1]], [legF.foot[0] + FAR_OFFSET[0], legF.foot[1] + FAR_OFFSET[1]])
   };
 
   if (scene.props && scene.props.bar) {
@@ -561,14 +563,10 @@ export function poseAt(kind, t, cycle = 0) {
     const w1 = contactOf(anchorName);
     const d0 = dist(startSolved[0], startSolved[1], px, py);
     const d1 = dist(w1[0], w1[1], px, py);
-    const rise = clamp(d1 - d0, 0, 42);
-    machine.rise = round2(rise);
-    machine.cable = `M${round2(w1[0])} ${round2(w1[1])}L${px} ${py}L${px} ${round2(95 - rise)}`;
+    machine.rise = round2(clamp(d1 - d0, 0, 42));
   }
 
   if (spec && spec.kind === "lever") {
-    const contact = contactOf(spec.anchor);
-    machine.lever = line(spec.pivot, contact);
     machine.rise = round2(u * spec.rise);
   }
 
@@ -578,7 +576,6 @@ export function poseAt(kind, t, cycle = 0) {
   }
 
   if (spec && spec.kind === "arc" && spec.leverPivot) {
-    machine.lever = line(spec.leverPivot, machine.arcFoot);
     machine.rise = round2(u * spec.rise);
   }
 
@@ -646,12 +643,12 @@ function buildPerson(pose, bend, machine) {
     ],
     an1: line(armN.shoulder, armN.elbow),
     an2: line(armN.elbow, armN.wrist),
-    af1: line([armF.shoulder[0] + FAR_OFFSET[0], armF.shoulder[1] + FAR_OFFSET[1]], [armF.elbow.jx + FAR_OFFSET[0], armF.elbow.jy + FAR_OFFSET[1]]),
-    af2: line([armF.elbow.jx + FAR_OFFSET[0], armF.elbow.jy + FAR_OFFSET[1]], [armF.wrist[0] + FAR_OFFSET[0], armF.wrist[1] + FAR_OFFSET[1]]),
+    af1: line([armF.shoulder[0] + FAR_OFFSET[0], armF.shoulder[1] + FAR_OFFSET[1]], [armF.elbow[0] + FAR_OFFSET[0], armF.elbow[1] + FAR_OFFSET[1]]),
+    af2: line([armF.elbow[0] + FAR_OFFSET[0], armF.elbow[1] + FAR_OFFSET[1]], [armF.wrist[0] + FAR_OFFSET[0], armF.wrist[1] + FAR_OFFSET[1]]),
     ln1: line(legN.hip, legN.knee),
     ln2: line(legN.knee, legN.foot),
-    lf1: line([legF.hip[0] + FAR_OFFSET[0], legF.hip[1] + FAR_OFFSET[1]], [legF.knee.jx + FAR_OFFSET[0], legF.knee.jy + FAR_OFFSET[1]]),
-    lf2: line([legF.knee.jx + FAR_OFFSET[0], legF.knee.jy + FAR_OFFSET[1]], [legF.foot[0] + FAR_OFFSET[0], legF.foot[1] + FAR_OFFSET[1]])
+    lf1: line([legF.hip[0] + FAR_OFFSET[0], legF.hip[1] + FAR_OFFSET[1]], [legF.knee[0] + FAR_OFFSET[0], legF.knee[1] + FAR_OFFSET[1]]),
+    lf2: line([legF.knee[0] + FAR_OFFSET[0], legF.knee[1] + FAR_OFFSET[1]], [legF.foot[0] + FAR_OFFSET[0], legF.foot[1] + FAR_OFFSET[1]])
   };
   return { person, machine };
 }
@@ -747,44 +744,24 @@ function personMarkup(kind) {
 }
 
 function machineMarkup(kind) {
-  // Machine animations: weight stacks rise, sleds move, levers rotate.
-  // No cables/levers connecting to the human ("puppeteer strings").
+  // Machine animations: weight stacks rise, sleds slide along fixed rails,
+  // carriages glide vertically. Zero lines connect the machine frame to the human.
   const scene = SCENES[kind];
   if (!scene || !scene.machine) return "";
   const spec = scene.machine;
 
-  if (spec.kind === "cable") {
-    // Weight stack rises as the person pulls/pushes. Stack rendered in furniture.
-    // We animate the stack-cap position via data-rig="stack-cap" in applyPose.
-    return `<rect class="rig-stack-cap" data-rig="stack-cap" x="257" y="95" width="34" height="4" rx="1.5"/>`;
-  }
   if (spec.kind === "sled") {
-    // Leg press sled moves along rails.
+    const [ax, ay] = spec.railA;
     return `<g class="rig-sled" data-rig="sled" transform="translate(0,0)">
-      <path class="rig-machine" d="M244 158 190 82"/>
-      <path class="rig-machine-light" d="M256 162 200 84"/>
-      <rect class="rig-sled-plate" x="180" y="72" width="20" height="12" rx="2"/>
-      <rect class="rig-sled-plate" x="180" y="86" width="20" height="12" rx="2"/>
+      <rect class="rig-sled-plate" x="${ax - 10}" y="${ay - 22}" width="20" height="10" rx="2"/>
+      <rect class="rig-sled-plate" x="${ax - 10}" y="${ay - 9}" width="20" height="10" rx="2"/>
     </g>`;
   }
-  if (spec.kind === "lever") {
-    // Lever rotates about its pivot. Rendered in furniture as static frame;
-    // we add the moving horn here.
-    return `<line class="rig-lever" data-rig="lever" x1="${spec.pivot[0]}" y1="${spec.pivot[1]}" x2="${spec.horn ? spec.horn[0] : spec.pivot[0]}" y2="${spec.horn ? spec.horn[1] : spec.pivot[1]}"/>`;
-  }
   if (spec.kind === "carriage") {
-    // Carriage moves vertically on rails.
     return `<g class="rig-carriage" data-rig="carriage" transform="translate(0,0)">
       <rect class="rig-carriage-body" x="242" y="28" width="24" height="34" rx="2"/>
       <rect class="rig-carriage-pad" x="238" y="56" width="32" height="8" rx="2"/>
     </g>`;
-  }
-  if (spec.kind === "arc") {
-    // Arc machines (leg curl, leg extension) have a rotating lever arm.
-    if (spec.leverPivot) {
-      return `<line class="rig-lever" data-rig="arc-lever" x1="${spec.leverPivot[0]}" y1="${spec.leverPivot[1]}" x2="${spec.leverPivot[0]}" y2="${spec.leverPivot[1] - 30}"/>`;
-    }
-    return "";
   }
   return "";
 }
@@ -853,10 +830,10 @@ function cardioMarkup(kind, label) {
     furniture += `<path class="rig-machine" d="M96 158h128l-8 6H102z"/>
       <path class="rig-machine-light" d="M224 158V64h-26"/>
       <rect class="rig-pad" x="188" y="52" width="24" height="14" rx="3"/>`;
-    // Treadmill belt (animated)
-    machineSvg += `<g class="rig-belt" data-rig="belt" transform="translate(0,0)">
+    // Treadmill belt (animated tread marks stay on the deck)
+    machineSvg += `<g class="rig-belt">
       <path class="rig-belt-body" d="M100 158h120l-8 6H96z" fill="var(--muted)" opacity="0.6"/>
-      <path class="rig-belt-marks" d="M110 160h100" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="10 10"/>
+      <path class="rig-belt-marks" data-rig="belt" d="M106 161h110" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="10 10"/>
     </g>`;
   } else if (kind === "elliptical") {
     furniture += `<path class="rig-machine" d="M120 158h96M168 158v-36M216 158V60h-8"/>
@@ -872,7 +849,7 @@ function cardioMarkup(kind, label) {
     <g class="rig-pedal" data-rig="pedalN" transform="translate(${pedalN[0]} ${pedalN[1]})">
       <rect class="rig-pedal-body" x="-16" y="-4" width="32" height="10" rx="2"/>
     </g>
-    <g class="rig-pedal rig-far" data-rig="pedalF" transform="translate(${pedalF[0]} ${pedalF[1]}) opacity(0.45)">
+    <g class="rig-pedal rig-far" data-rig="pedalF" transform="translate(${pedalF[0]} ${pedalF[1]})">
       <rect class="rig-pedal-body" x="-16" y="-4" width="32" height="10" rx="2"/>
     </g>`;
   }
@@ -990,37 +967,25 @@ function applyPose(svg, els, kind, t, cycle) {
   }
 
   // Machine animations (no human-machine cables/levers - "puppeteer strings")
-  if (els["stack-cap"] && machine.rise != null) {
-    // Weight stack cap rises as person pulls (y decreases = up)
-    els["stack-cap"].setAttribute("y", 95 - machine.rise);
+  if (els["stack-plates"] && machine.rise != null) {
+    // Weight stack plates and cap rise as person pulls (y decreases = up)
+    els["stack-plates"].setAttribute("transform", `translate(0 ${-machine.rise})`);
   }
   if (els.sled && machine.sled) {
-    // Leg press sled moves along rails
+    // Leg press sled slides along the fixed rails from railA
     const [sx, sy] = machine.sled;
-    const baseX = 180; // initial sled x in machineMarkup
-    const baseY = 72;  // initial sled y in machineMarkup
-    els.sled.setAttribute("transform", `translate(${sx - 190} ${sy - 138})`);
-  }
-  if (els.lever && machine.lever) {
-    // Lever rotates - update end point
-    const [x1, y1, x2, y2] = machine.lever;
-    els.lever.setAttribute("x2", x2);
-    els.lever.setAttribute("y2", y2);
+    const spec = SCENES[kind] && SCENES[kind].machine;
+    const [ax, ay] = spec && spec.railA ? spec.railA : [224, 146];
+    els.sled.setAttribute("transform", `translate(${round2(sx - ax)} ${round2(sy - ay)})`);
   }
   if (els.carriage && machine.carriageY != null) {
     // Carriage moves vertically
-    els.carriage.setAttribute("transform", `translate(0 ${machine.carriageY - 28})`);
-  }
-  if (els["arc-lever"] && machine.lever) {
-    // Arc machine lever arm rotates
-    const [x1, y1, x2, y2] = machine.lever;
-    els["arc-lever"].setAttribute("x2", x2);
-    els["arc-lever"].setAttribute("y2", y2);
+    els.carriage.setAttribute("transform", `translate(0 ${round2(machine.carriageY - 28)})`);
   }
   // Cardio machine animations
   if (els.belt && machine.belt != null) {
-    // Treadmill belt scrolls
-    els.belt.setAttribute("transform", `translate(${machine.belt} 0)`);
+    // Treadmill tread marks scroll along the stationary deck
+    els.belt.setAttribute("stroke-dashoffset", String(machine.belt));
   }
   if (els.crank && machine.crankAngle != null) {
     // Elliptical crank rotates

@@ -452,10 +452,6 @@ h1 em { color: var(--orange); font-weight: 400; }
 .rig-carriage { transform-origin: center center; }
 .rig-carriage-body { fill: var(--muted); stroke: var(--line); stroke-width: 2; }
 .rig-carriage-pad { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.6; }
-.rig-lever { transform-origin: center center; }
-.rig-lever-arm { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.rig-lever-handle { fill: var(--body); stroke: var(--ink); stroke-width: 1.5; }
-.rig-stack-cap { fill: var(--muted); }
 
 .rig-person .rig-limb { fill: none; stroke: var(--green); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .rig-person .rig-far { opacity: .45; }
@@ -1051,4 +1047,8 @@ html[data-theme="dark"] .demo-slow-toggle rect { fill: #23302a; stroke: #4a5d50;
 html[data-theme="dark"] .demo-slow-toggle text { fill: var(--muted); }
 html[data-theme="dark"] .demo-slow-toggle[aria-pressed="true"] rect { fill: #2e4436; stroke: #7fae87; }
 html[data-theme="dark"] .demo-slow-toggle[aria-pressed="true"] text { fill: #bcd9c1; }
+html[data-theme="dark"] .rig-person .rig-limb-outline,
+html[data-theme="dark"] .rig-person .rig-torso-outline,
+html[data-theme="dark"] .rig-hand,
+html[data-theme="dark"] .rig-head { stroke: #0f1512; }
 html[data-theme="dark"] .demo-ghost { opacity: .22; }
