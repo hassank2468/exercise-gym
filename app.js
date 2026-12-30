@@ -1635,7 +1635,11 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
       showToast(`Your ${getTrainingStyleLabel()} plan is ready.`);
       return;
     }
-    if (target.id === "open-settings" || target.id === "edit-goals") {
+    if (target.id === "open-settings") {
+          showView("plan");
+          return;
+        }
+        if (target.id === "edit-goals" || target.id === "account-settings") {
       openSettings();
       return;
     }
@@ -1831,6 +1835,13 @@ import { sanitizeExperienceLevel, sanitizeTrainingLocation, getDefaultTrainingSt
   document.getElementById("release-notes-dialog").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
+
+    document.addEventListener("click", (event) => {
+      const accountMenu = document.getElementById("account-menu");
+      if (accountMenu && accountMenu.open && !accountMenu.contains(event.target)) {
+        accountMenu.open = false;
+      }
+    });
 
   setAuthenticated(false);
   void initializeAuthentication();
