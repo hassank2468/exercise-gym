@@ -18,9 +18,13 @@ Choose **Device**, **Light**, **Dark**, **Forest**, **Ocean**, **Lavender**, **R
 
 The current version is always visible in the top bar and opens the complete version history when clicked; **About & updates** remains in the account menu. History is maintained in `src/data/release-history.js`; keep `APP_VERSION` derived from the newest entry, preserve older entries, and store each `recordedAt` timestamp in UTC. Dates and times in the app, including release history, are formatted in the browser's IANA timezone; the UTC source remains in each `<time datetime>` value. Timestamps record code milestones, not necessarily deployment times. Minor releases increment the decimal (`1.8` → `1.9`); major releases increment the integer (`1.9` → `2.0`).
 
+## Workout schedules and logging
+
+Before a session, review the complete exercise list and adjust or remove items for that workout. Save up to 20 named schedules to use later; each can keep its own selected exercises, weekly frequency, session estimate, weight unit, sets, reps, load, duration, distance, speed, and rest defaults. Set/rep starting points are beginner-first and are not individualized by age, experience, or health. Load and pace are not prescribed, values never increase automatically, and optional post-workout logging lets you record what you actually completed without navigating the app while exercising.
+
 ## Shared feedback board
 
-Apply `supabase/migrations/20261226201837_feedback_board.sql` in the Supabase SQL Editor after the app's initial database setup. The board is readable by signed-in members, never displays member email addresses, and allows only the app owner to update statuses or post review notes. Feedback text is shared with all signed-in members; users are asked not to include contact, health, or other sensitive information.
+Apply `supabase/migrations/20261226201837_feedback_board.sql` in the Supabase SQL Editor after the app's initial database setup. The board is readable by signed-in members, never displays member email addresses, and allows only the app owner to update statuses or post review notes. Feedback text is shared with all signed-in members; users are asked not to include contact, health, or other sensitive information. Posts open on demand so the board stays scannable; status and type filters show the matching total and use the same authenticated, RLS-protected query.
 
 To enable owner review controls, find the owner's user ID in **Authentication → Users**, then run this in the SQL Editor with that ID:
 
@@ -63,3 +67,5 @@ Then open `http://localhost:4173`. You can also open `index.html` directly in a 
 Run the dependency-free syntax checks and unit tests with `npm run check` and `npm test`.
 
 The interface uses system fonts and makes no third-party font requests. For local sign-in, copy `config.example.js` to the ignored `config.js` file and set `supabaseUrl` and `supabaseAnonKey`; leave them blank to keep the sign-in gate locked.
+
+The interface uses a responsive, touch-ready layout: phone navigation stays near the thumb zone, tablet views use bottom navigation and flexible panels, and laptop and desktop layouts preserve a compact sidebar with scannable multi-column content. Controls have 44px minimum touch targets where practical, and the interface includes visible keyboard focus, a skip link, and `/` to focus exercise search. If the device loses network access, the app warns that account progress may not sync and retries the latest in-memory save after reconnection when a sync failure was detected; avoid refreshing or signing out until the sync status confirms your changes were saved.

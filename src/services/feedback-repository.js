@@ -21,7 +21,7 @@ export function createFeedbackRepository(client) {
   }
 
   return Object.freeze({
-    list({ offset, pageSize, status = "all" }) {
+    list({ offset, pageSize, status = "all", category = "all" }) {
       if (!Number.isInteger(offset) || offset < 0) throw new RangeError("Feedback offset must be a non-negative integer.");
       if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
         throw new RangeError(`Feedback page size must be between 1 and ${MAX_PAGE_SIZE}.`);
@@ -29,12 +29,16 @@ export function createFeedbackRepository(client) {
       if (status !== "all" && !FEEDBACK_STATUS_VALUES.has(status)) {
         throw new RangeError("Feedback status is not supported.");
       }
+      if (category !== "all" && !FEEDBACK_CATEGORY_VALUES.has(category)) {
+        throw new RangeError("Feedback category is not supported.");
+      }
 
       let query = client.from("app_feedback")
-        .select(FEEDBACK_COLUMNS)
+        .select(FEEDBACK_COLUMNS, { count: "exact" })
         .order("created_at", { ascending: false })
         .order("id", { ascending: false });
       if (status !== "all") query = query.eq("status", status);
+      if (category !== "all") query = query.eq("category", category);
       return query.range(offset, offset + pageSize - 1);
     },
 

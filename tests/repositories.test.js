@@ -27,12 +27,15 @@ function createFakeClient(result = { data: [], error: null }) {
 test("feedback repository bounds pagination and accepts only known filters", async () => {
   const client = createFakeClient();
   const repository = createFeedbackRepository(client);
-  await repository.list({ offset: 20, pageSize: 20, status: "open" });
+  await repository.list({ offset: 20, pageSize: 20, status: "open", category: "idea" });
+  assert.ok(client.calls.some(([name, , options]) => name === "select" && options.count === "exact"));
   assert.ok(client.calls.some(([name, column, status]) => name === "eq" && column === "status" && status === "open"));
+  assert.ok(client.calls.some(([name, column, category]) => name === "eq" && column === "category" && category === "idea"));
   assert.ok(client.calls.some(([name, start, end]) => name === "range" && start === 20 && end === 39));
   assert.throws(() => repository.list({ offset: -1, pageSize: 20 }), RangeError);
   assert.throws(() => repository.list({ offset: 0, pageSize: 101 }), RangeError);
   assert.throws(() => repository.list({ offset: 0, pageSize: 20, status: "unknown" }), RangeError);
+  assert.throws(() => repository.list({ offset: 0, pageSize: 20, category: "unknown" }), RangeError);
 });
 
 test("feedback submission allowlists fields and trims bounded text", async () => {
