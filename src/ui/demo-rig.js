@@ -314,6 +314,79 @@ const SCENES = {
     bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
     props: { kb: true }
   },
+  "assisted-pullup": {
+    furniture: `${LOW_TOWER}
+      <path class="rig-machine" d="M250 28V44"/>`,
+    start: pt([148, 126], [150, 84], [188, 150], [182, 152], [166, 52], [152, 52]),
+    end: pt([148, 126], [150, 82], [188, 150], [182, 152], [150, 70], [148, 72]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { bar: true }
+  },
+  "triceps-extension": {
+    furniture: `${SEAT_LOW}
+      <path class="rig-machine" d="M220 148v-40h-20v40"/>`,
+    start: pt([150, 134], [148, 90], [196, 146], [190, 148], [184, 100], [176, 102]),
+    end: pt([150, 134], [148, 90], [196, 146], [190, 148], [162, 100], [154, 102]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { bar: true }
+  },
+  "ab-crunch": {
+    furniture: `${SEAT_LOW}
+      <path class="rig-machine-light" d="M228 148v16"/>
+      <path class="rig-machine" d="M248 110h-20v50"/>`,
+    start: pt([150, 132], [148, 90], [196, 146], [190, 148], [180, 90], [170, 88]),
+    end: pt([150, 132], [146, 98], [196, 146], [190, 148], [172, 100], [162, 98]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { bar: true }
+  },
+  "hip-thrust": {
+    furniture: `${SEAT_LOW}
+      <path class="rig-machine" d="M220 148v-24"/>`,
+    start: pt([150, 130], [148, 90], [196, 148], [190, 152], [168, 112], [160, 114]),
+    end: pt([150, 116], [148, 92], [196, 148], [190, 152], [168, 112], [160, 114]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { bar: true }
+  },
+  "dumbbell-shoulder-press": {
+    furniture: `${BENCH_BACK}`,
+    start: pt([142, 134], [140, 94], [176, 152], [170, 153], [168, 90], [158, 92]),
+    end: pt([142, 134], [140, 94], [176, 152], [170, 153], [156, 62], [146, 64]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { db: true }
+  },
+  "dumbbell-hammer-curl": {
+    furniture: "",
+    start: pt([158, 112], [156, 70], [170, 162], [150, 162], [172, 106], [166, 108]),
+    end: pt([158, 112], [156, 70], [170, 162], [150, 162], [172, 80], [166, 82]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { db: true }
+  },
+  "dumbbell-triceps-extension": {
+    furniture: `${BENCH_BACK}`,
+    start: pt([142, 122], [140, 82], [176, 152], [170, 153], [174, 70], [164, 72]),
+    end: pt([142, 122], [140, 82], [176, 152], [170, 153], [174, 98], [164, 100]),
+    bend: { armN: 1, armF: -1, legN: -1, legF: -1 },
+    props: { db: true }
+  },
+  "dumbbell-lunge": {
+    furniture: "",
+    start: pt([158, 112], [156, 72], [170, 162], [150, 162], [162, 108], [156, 110]),
+    end: pt([174, 136], [164, 96], [190, 156], [170, 162], [162, 120], [156, 122]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 }
+  },
+  "dumbbell-upright-row": {
+    furniture: "",
+    start: pt([158, 112], [156, 70], [170, 162], [150, 162], [162, 108], [156, 110]),
+    end: pt([158, 112], [156, 70], [170, 162], [150, 162], [158, 76], [152, 78]),
+    bend: { armN: 1, armF: 1, legN: -1, legF: -1 },
+    props: { db: true }
+  },
+  "plank": {
+    furniture: "",
+    start: pt([168, 130], [124, 130], [226, 148], [220, 152], [152, 112], [146, 116]),
+    end: pt([168, 128], [122, 128], [226, 148], [220, 152], [150, 110], [144, 114]),
+    bend: { armN: -1, armF: -1, legN: -1, legF: -1 }
+  },
   "chair-squat": {
     furniture: `<path class="rig-machine" d="M112 142h34"/>
       <path class="rig-machine-light" d="M116 142v21M142 142v21M112 142v-30"/>`,
@@ -414,6 +487,16 @@ const LABELS = {
   "supported-row": ["Pull weight|toward your hip|HIPS STAY LEVEL", "Bench-supported dumbbell row: keep your back long, row the weight toward your hip without twisting, then lower slowly.", "left"],
   "romanian-deadlift": ["Hips back|then stand tall|HIPS MOVE BACK", "Dumbbell Romanian deadlift: hinge at the hips with a long back, weights close to the legs, then stand smoothly.", "down"],
   "kettlebell-deadlift": ["Hips back|then stand tall|BACK STAYS LONG", "Kettlebell deadlift: hinge at the hips with a long back, hold the kettlebell close, then stand smoothly.", "down"],
+  "assisted-pullup": ["Pull|toward the bar|SHOULDERS DOWN", "Assisted pull-up: pull your chin toward the bar with shoulders down, then lower yourself slowly.", "up"],
+  "triceps-extension": ["Press|handles down|ELBOWS SUPPORTED", "Triceps extension machine: press the handles down smoothly without locking your elbows, then return slowly.", "down"],
+  "ab-crunch": ["Curl|upper body forward|HIPS STILL", "Ab crunch machine: curl your upper body forward in a small, comfortable range, then return slowly without pulling on your neck.", "down"],
+  "hip-thrust": ["Push hips|up gently|NO BACK ARCH", "Hip thrust machine: push your hips upward in a comfortable line, then lower slowly without overarching your back.", "up"],
+  "dumbbell-shoulder-press": ["Press|up gently|ELBOWS SOFT", "Dumbbell shoulder press: press upward without shrugging or locking elbows, then lower slowly.", "up"],
+  "dumbbell-hammer-curl": ["Curl|toward shoulders|ELBOWS BY SIDES", "Dumbbell hammer curl: curl the weights toward your shoulders without swinging, then lower slowly.", "up"],
+  "dumbbell-triceps-extension": ["Lower behind|head gently|ELBOWS STILL", "Overhead triceps extension: lower the weight behind your head in a comfortable range, then press back up.", "down"],
+  "dumbbell-lunge": ["Step|forward gently|KNEE TRACKS TOES", "Dumbbell lunge: step forward so both knees bend comfortably, then push back to standing.", "right"],
+  "dumbbell-upright-row": ["Lift|toward chest|ELBOWS HIGHER", "Dumbbell upright row: lift toward chest leading with elbows, only to chest height, then lower slowly.", "up"],
+  "plank": ["Hold|steady line|HIPS LEVEL", "Plank: hold a straight line from head to heels, keep hips level, and breathe steadily.", "hold"],
   "chair-squat": ["Stand up|then sit slowly|FEET STAY PLANTED", "Sit-to-stand: stand smoothly from a stable chair, then sit back down with control.", "up"],
   "wall-pushup": ["Press away|from the wall|BODY STAYS LONG", "Wall push-up: bend your elbows to move toward the wall, then push away smoothly.", "left"],
   "glute-bridge": ["Lift hips|then lower slowly|NO BACK ARCH", "Glute bridge: gently lift your hips without arching your lower back, then lower slowly.", "up"],
@@ -436,7 +519,11 @@ const EFFORT_VERBS = {
   "chair-squat": "STAND", "wall-pushup": "PRESS", "glute-bridge": "LIFT",
   "bench-press": "PRESS", "bird-dog": "REACH", "calf-raise": "RISE",
   "dead-bug": "REACH", "wall-hinge": "HINGE", "boxer-step": "STEP",
-  "boxer-jab": "JAB", "boxer-combo": "JAB & CROSS"
+  "boxer-jab": "JAB", "boxer-combo": "JAB & CROSS",
+  "assisted-pullup": "PULL", "triceps-extension": "PRESS", "ab-crunch": "CURL",
+  "hip-thrust": "LIFT", "dumbbell-shoulder-press": "PRESS", "dumbbell-hammer-curl": "CURL",
+  "dumbbell-triceps-extension": "PRESS", "dumbbell-lunge": "LOWER",
+  "dumbbell-upright-row": "LIFT", "plank": "HOLD"
 };
 
 /* ============================ pose solver ============================ */
