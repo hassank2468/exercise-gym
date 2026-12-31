@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check app.js && node --check auth.js && node --check src/data/app-data.js && node --check src/data/release-history.js && node --check src/lib/auth-session.js && node --check src/lib/date-time.js && node --check src/lib/html.js && node --check src/lib/theme.js && node --check src/services/feedback-repository.js && node --check src/services/progress-repository.js && node --check src/ui/captcha-widget.js && node --check src/ui/exercise-demos.js",
+    "check": "node --check app.js && node --check auth.js && node --check src/data/app-data.js && node --check src/data/release-history.js && node --check src/lib/auth-session.js && node --check src/lib/date-time.js && node --check src/lib/html.js && node --check src/lib/theme.js && node --check src/lib/routine-templates.js && node --check src/lib/workout-log.js && node --check src/services/feedback-repository.js && node --check src/services/progress-repository.js && node --check src/ui/captcha-widget.js && node --check src/ui/exercise-demos.js",
     "test": "node --test"
   }
 }
