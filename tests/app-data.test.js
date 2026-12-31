@@ -20,6 +20,33 @@ test("keeps the app version derived from the newest valid UTC release", () => {
   }
 });
 
+test("keeps release dates in the past and versions newest-first", () => {
+  const now = Date.now();
+  let previous = Infinity;
+  for (const release of RELEASE_HISTORY) {
+    const recorded = Date.parse(release.recordedAt);
+    assert.ok(Number.isFinite(recorded), `${release.version} has a parseable recordedAt`);
+    assert.ok(recorded <= now, `${release.version} recordedAt ${release.recordedAt} is in the future`);
+    const [major, minor] = String(release.version).split(".").map(Number);
+    const current = major * 1000 + minor;
+    assert.ok(current < previous, `${release.version} should come before the previous version`);
+    previous = current;
+  }
+});
+
+test("keeps the exercise library catalog non-empty and card-renderable", () => {
+  assert.ok(LIBRARY_CATALOG.length > 0, "library catalog must contain exercises");
+  for (const exercise of LIBRARY_CATALOG) {
+    assert.ok(exercise.id && typeof exercise.id === "string", "every library entry needs a stable id");
+    assert.ok(exercise.name, "every library entry needs a name");
+    assert.ok(exercise.category, "every library entry needs a category");
+    assert.ok(exercise.machine, "every library entry needs a machine or equipment label");
+    assert.ok(exercise.load, "every library entry needs a documented load");
+    assert.ok(Array.isArray(exercise.cues) && exercise.cues.length, "every library entry needs form cues");
+    assert.ok(exercise.breath, "every library entry needs breathing guidance");
+  }
+});
+
 test("keeps catalog IDs unique and content immutable at runtime", () => {
   const ids = LIBRARY_CATALOG.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);

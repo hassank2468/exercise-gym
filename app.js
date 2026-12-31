@@ -1076,8 +1076,10 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     document.getElementById("selected-exercise-count").textContent = activeCount
       ? `${activeCount} optional ${activeCount === 1 ? "movement" : "movements"} in your ${planLabel} plan`
       : `No optional movements in your ${planLabel} plan`;
-    document.getElementById("library-grid").innerHTML = availableExercises.map((exercise) => {
-      const isAdded = availableToAdd.has(exercise.id) && selected.has(exercise.id);
+    const libraryErrors = [];
+    const libraryCards = availableExercises.map((exercise, index) => {
+      try {
+        const isAdded = availableToAdd.has(exercise.id) && selected.has(exercise.id);
       const included = Boolean(exercise.isCore && (
         exercise.planStyle === state.trainingStyle &&
         (!exercise.requiredLocation || exercise.requiredLocation === state.trainingLocation) ||
@@ -1106,7 +1108,18 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         ${renderVideoSearchLink(exercise.name)}
         ${action}
       </article>`;
+      } catch (cardError) {
+        libraryErrors.push({ index, name: exercise.name, error: String(cardError && cardError.message ? cardError.message : cardError) });
+        return `<article class="library-card library-card-error"><p>${esc(String(exercise.name || "Exercise"))} could not be displayed.</p></article>`;
+      }
     }).join("");
+    if (libraryErrors.length === availableExercises.length) {
+      console.error("All exercise library cards failed to build", libraryErrors);
+      document.getElementById("library-grid").innerHTML = `<p class="library-empty-message">The exercise library could not be displayed. Please refresh the page; if it keeps happening, send feedback from the menu so we can fix it.</p>`;
+    } else {
+      if (libraryErrors.length) console.error("Some exercise library cards failed to build", libraryErrors);
+      document.getElementById("library-grid").innerHTML = libraryCards;
+    }
     applyLibrarySearch();
   }
 
