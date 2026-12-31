@@ -1092,27 +1092,49 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   }
 
   function renderExercisePicker() {
-    const options = document.getElementById("exercise-picker-options");
-    if (!options) return;
     const intro = {
       bodyweight: "Your five-movement bodyweight routine is included. Add optional floor-based variations if they feel comfortable.",
       boxercise: "Your non-contact, low-impact boxercise drills are included. Add a gentle footwork variation if you want; no bag or weights are used.",
       strength: state.trainingLocation === "home"
         ? "Your three bodyweight movements are included. Add optional free-weight or bodyweight exercises that match your space and equipment."
-        : "Your five core machines are included. Add optional movements that match your equipment; start with one or two."
+        : "Your five core machines are included by default. Leave out any you don’t want to use, then add optional movements to match your equipment; start with one or two."
     }[state.trainingStyle];
     document.getElementById("exercise-picker-intro").textContent = intro;
-    const availableExercises = getAvailableLibraryExercises();
+
     const selected = new Set(state.addedExerciseIds);
+    const excluded = new Set(state.excludedExerciseIds);
     const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
-    const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
-    document.getElementById("picker-selected-count").textContent = `${activeCount} ${activeCount === 1 ? "movement" : "movements"} selected`;
-    options.innerHTML = availableExercises.map((exercise) => `
-      <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
-        <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
-        <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
-        <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
-      </label>`).join("");
+
+    // Core machines section (can exclude/deselect)
+    const coreExercises = getCoreExercises();
+    const coreContainer = document.getElementById("picker-core-options");
+    if (coreContainer) {
+      const coreList = coreExercises.map((exercise) => {
+        const templateId = getExerciseTemplateId(exercise);
+        const isExcluded = excluded.has(templateId);
+        return `
+          <label class="picker-option${isExcluded ? "" : " selected"}">
+            <input type="checkbox" data-picker-core-exercise="${esc(templateId)}" ${!isExcluded ? "checked" : ""}>
+            <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.machine)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
+            <span class="picker-option-check" aria-hidden="true">${isExcluded ? "+" : "✓"}</span>
+          </label>`;
+      }).join("");
+      coreContainer.innerHTML = coreList;
+    }
+
+    // Optional movements section (can add/select)
+    const availableExercises = getAvailableLibraryExercises();
+    const optionalContainer = document.getElementById("picker-optional-options");
+    if (optionalContainer) {
+      const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
+      document.getElementById("picker-selected-count").textContent = `${activeCount} ${activeCount === 1 ? "movement" : "movements"} selected`;
+      optionalContainer.innerHTML = availableExercises.map((exercise) => `
+        <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
+          <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
+          <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
+          <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
+        </label>`).join("");
+    }
   }
 
   function sessionsThisWeek() {
@@ -2466,6 +2488,26 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         renderWorkout();
       }
       showToast(event.target.checked ? "Added to your plan." : "Removed from your plan.");
+      return;
+    }
+    if (event.target.matches("[data-picker-core-exercise]")) {
+      const id = event.target.dataset.pickerCoreExercise;
+      if (event.target.checked) {
+        state.excludedExerciseIds = state.excludedExerciseIds.filter((existing) => existing !== id);
+      } else {
+        if (!state.excludedExerciseIds.includes(id)) state.excludedExerciseIds.push(id);
+      }
+      state.activeRoutineId = null;
+      saveState();
+      renderExercisePicker();
+      renderDashboard();
+      renderPlan();
+      renderTracking();
+      renderLibrary();
+      if (activeWorkout && activeWorkout.index < 2) {
+        activeWorkout.exercises = getWorkoutExercises();
+        renderWorkout();
+      }
       return;
     }
     handleSetChange(event);

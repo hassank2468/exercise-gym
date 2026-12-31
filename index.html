@@ -421,9 +421,20 @@
         <button class="dialog-close" aria-label="Close exercise selection">×</button>
         <p class="eyebrow">PERSONALIZE YOUR ROUTINE</p>
         <h2 id="exercise-picker-title">Choose your exercises.</h2>
-        <p class="dialog-intro" id="exercise-picker-intro">The five core machines are always included. Select optional movements individually; your choices are saved and added to each session. Start with one or two.</p>
-        <div class="picker-summary"><span>OPTIONAL MOVEMENTS</span><strong id="picker-selected-count">0 selected</strong></div>
-        <div id="exercise-picker-options" class="picker-options"></div>
+        <p class="dialog-intro" id="exercise-picker-intro">Personalize your routine. Core machines are included by default — you can leave any out. Add optional movements to match your equipment; start with one or two.</p>
+
+        <details class="picker-section" id="picker-core-section">
+          <summary class="picker-section-summary">Core machines · included in every session</summary>
+          <div class="picker-section-body"><div id="picker-core-options" class="picker-options"></div></div>
+        </details>
+
+        <details class="picker-section" id="picker-optional-section">
+          <summary class="picker-section-summary">Optional movements · add to match your equipment</summary>
+          <div class="picker-section-body">
+            <div class="picker-summary"><span>OPTIONAL MOVEMENTS</span><strong id="picker-selected-count">0 selected</strong></div>
+            <div id="picker-optional-options" class="picker-options"></div>
+          </div>
+        </details>
         <p class="picker-footnote">Each optional movement adds 2 sets of 8. Keep elbows, knees, shoulders and hips comfortable and natural—never pull a joint into position or force a stretch. Ask an instructor to show unfamiliar equipment.</p>
         <button class="button button-dark dialog-submit" value="close">Done <span aria-hidden="true">✓</span></button>
       </form>
