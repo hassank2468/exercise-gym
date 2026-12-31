@@ -17,6 +17,21 @@ export const HEALTH_CONSIDERATIONS = [
   { id: "other", label: "Another health concern" },
   { id: "none", label: "None of these apply" }
 ];
+export const MUSCLE_GROUPS = {
+  Chest: ["Chest"],
+  Back: ["Back"],
+  Shoulders: ["Shoulders"],
+  Arms: ["biceps", "triceps"],
+  Legs: ["Legs", "glutes"],
+  Core: ["abs", "Core"],
+};
+
+export const MAIN_MUSCLE_GROUPS = Object.keys(MUSCLE_GROUPS);
+
+export function muscleGroupBelongsTo(group, mainGroup) {
+  return MUSCLE_GROUPS[mainGroup] && MUSCLE_GROUPS[mainGroup].includes(group);
+}
+
 export const EXERCISES = [
   { name: "Lat pulldown", muscleGroup: "Back", category: "Machines", load: "11 kg", weightKg: 11, machine: "Strength", setCount: 3, repLabel: "10", cues: ["Set the thigh pad snugly; sit tall with feet flat.", "Take a comfortable overhand grip just wider than shoulder-width.", "Pull the bar toward your upper chest, elbows pointing down; don't lean back.", "Return the bar slowly until your arms are comfortably long."], breath: "Breathe out as you pull; breathe in as the bar returns. Keep the movement smooth — about 2 seconds each way.", demo: "pulldown" },
   { name: "Chest press", muscleGroup: "Chest", category: "Machines", load: "9 kg + half-step add-on", weightKg: 9, machine: "Strength", setCount: 3, repLabel: "10", cues: ["Adjust the seat so the handles are around mid-chest height.", "Keep your back against the pad, feet flat and wrists straight.", "Press the handles forward without locking your elbows.", "Let the handles return slowly; keep a soft bend in your elbows."], breath: "Breathe out as you press; breathe in on the slow return. Keep shoulders relaxed.", demo: "chest" },

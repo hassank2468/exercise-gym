@@ -1028,7 +1028,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     let visible = 0;
     cards.forEach((card) => {
       const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
-        (libraryMuscleFilter === "all" || card.dataset.musclegroup === libraryMuscleFilter) &&
+        (libraryMuscleFilter === "all" || appData.muscleGroupBelongsTo(card.dataset.musclegroup, libraryMuscleFilter)) &&
         card.dataset.search.includes(searchTerm);
       card.hidden = !matches;
       if (matches) visible += 1;
@@ -1052,13 +1052,15 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       button.setAttribute("aria-pressed", String(selected));
       button.hidden = button.dataset.libraryFilter !== "all" && !availableCategories.has(button.dataset.libraryFilter);
     });
-    const availableMuscles = [...new Set(availableExercises.map((exercise) => exercise.muscleGroup).filter(Boolean))]
-      .sort((a, b) => a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase()));
+    const availableMainGroups = MAIN_MUSCLE_GROUPS.filter((mainGroup) =>
+      availableExercises.some((exercise) => muscleGroupBelongsTo(exercise.muscleGroup, mainGroup))
+    );
     const muscleContainer = document.querySelector('[aria-label="Filter exercises by muscle group"]');
     if (muscleContainer) {
-      muscleContainer.innerHTML = ['all', ...availableMuscles].map((group) => {
-        const label = group === "all" ? "All muscle groups" : group;
-        return `<button data-library-muscle="${esc(group)}" aria-pressed="${libraryMuscleFilter === group}">${esc(label)}</button>`;
+      muscleContainer.innerHTML = ['all', ...availableMainGroups].map((mainGroup) => {
+        const subgroups = MUSCLE_GROUPS[mainGroup];
+        const label = subgroups.length === 1 ? mainGroup : `${mainGroup} (${subgroups.join(", ")})`;
+        return `<button data-library-muscle="${esc(mainGroup)}" aria-pressed="${libraryMuscleFilter === mainGroup}">${esc(label)}</button>`;
       }).join("");
       muscleContainer.querySelectorAll("button").forEach((button) => {
         const selected = button.dataset.libraryMuscle === libraryMuscleFilter;
