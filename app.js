@@ -1385,11 +1385,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       : state.trainingStyle === "bodyweight"
         ? `${coreExercises.length} bodyweight movements · beginner set/rep guidance shown before starting`
         : state.trainingLocation === "home" ? `${coreExercises.length} home strength movements · editable sets and reps` : `${coreExercises.length} core machines · editable sets and reps`;
+    const coreList = coreExercises.map((exercise) => `<li><strong>${esc(exercise.name)}</strong><span>${getSetCount(exercise)} × ${esc(exercise.repLabel)}${exercise.load ? ` · ${esc(exercise.load)}` : ""}</span></li>`).join("");
     const warmUp = `${cardio.duration} easy warm-up`;
     const safety = state.trainingStyle === "boxercise"
       ? "<li>Keep punches light and in the air; no contact, bag work, weights, or jumping</li>"
       : "";
-    detail.innerHTML = `<span class="session-tag">${esc(getTrainingStyleLabel())} · SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${state.trainingStyle === "boxercise" ? "Boxercise & movement" : state.trainingStyle === "bodyweight" ? "Bodyweight training" : `${cardio.name} &amp; strength`}</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li>${core}</li>${safety}${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">↗</span></button><button class="text-button" data-open-exercise-picker>Choose exercises</button></div>`;
+    detail.innerHTML = `<span class="session-tag">${esc(getTrainingStyleLabel())} · SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${state.trainingStyle === "boxercise" ? "Boxercise & movement" : state.trainingStyle === "bodyweight" ? "Bodyweight training" : `${cardio.name} &amp; strength`}</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li><strong>Core exercises:</strong> ${coreList}</li>${safety}${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">→</span></button><button class="text-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">☑</span></button></div>`;
   }
 
   function renderTracking() {
@@ -1592,6 +1593,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const exerciseList = activeWorkout.exercises.map((exercise) => `<li>${esc(exercise.name)} · ${exercise.setCount} × ${esc(exercise.repLabel)}${exercise.weight !== null && exercise.weight !== undefined && exercise.weight !== "" ? ` · ${exercise.weight} ${esc(activeWorkout.weightUnit)}` : ""}</li>`).join("");
       content.innerHTML = `<div class="card focus-session-card">
         <span class="completion-mark" aria-hidden="true">✳</span>
+        <div class="session-safety review-safety-banner" role="region" aria-label="Important safety guidance before you start"><span class="safety-icon" aria-hidden="true">!</span><div><strong>Look after you.</strong> Stop immediately and seek medical help for chest pain, pressure, dizziness, unusual breathlessness, or a racing heartbeat. Stop that movement if you feel sharp pain, painful clicking, numbness, or tingling. Before each machine, confirm the selector pin is secure and wipe equipment after use. This app is a workout companion, not medical advice.</div></div>
         <p class="eyebrow">YOUR SESSION IS READY</p>
         <h1>Focus on your workout.<br><em>We’ll log it after.</em></h1>
         <p class="focus-session-copy">Put your device away while you move. When you’re finished, come back to mark what you did and optionally add sets, reps, and load.</p>
@@ -1600,7 +1602,6 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           <button class="button button-dark" data-finish-focus>Finish workout &amp; log <span aria-hidden="true">→</span></button>
           <button class="button button-outline" data-start-guided>Use guided step-by-step instead</button>
         </div>
-        <div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Take breaks as needed.</strong> Stop if you feel unwell or experience sharp pain, dizziness, chest discomfort, or unusual breathlessness.</p></div>
       </div>`;
       return;
     }
@@ -1638,11 +1639,13 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           <div class="review-metrics">${field("sets", "Sets", 20)}${field("reps", "Reps", 99)}${field("weight", `Load (${activeWorkout.weightUnit})`, 1500, "0.1")}${field("duration", "Minutes", 1440)}${field("distance", "Distance", 1000, "0.1")}${field("speed", "Speed", 1000, "0.1")}${field("rest", "Rest seconds", 1800)}</div>
         </article>`;
       }).join("");
+      const profileReminder = renderProfileSafetyReminder();
       reviewContent.innerHTML = `<div class="review-workout-heading">
         <p class="eyebrow">BEFORE YOU BEGIN</p><h1>Review your full routine.</h1>
         <p class="welcome-copy">Confirm every planned exercise and adjust the optional starting values. You can leave load, time, distance, speed, and rest blank. No values increase automatically.</p>
         <p class="routine-guidance">Beginner-first set and rep suggestions use the app's existing exercise guidance; they are not individualized by age, experience, or health. Weight and machine settings are not prescribed; ask a qualified instructor if unsure.</p>
       </div>
+      <div class="session-safety review-safety-banner" role="region" aria-label="Important safety guidance before you start"><span class="safety-icon" aria-hidden="true">!</span><div><strong>Look after you.</strong> Stop immediately and seek medical help for chest pain, pressure, dizziness, unusual breathlessness, or a racing heartbeat. Stop that movement if you feel sharp pain, painful clicking, numbness, or tingling. Before each machine, confirm the selector pin is secure and wipe equipment after use. This app is a workout companion, not medical advice.</div></div>${profileReminder || ""}
       <form class="review-workout-form" id="workout-review-form">
         <label class="review-session-time">Session estimate (minutes)<input type="number" min="5" max="240" step="1" value="${esc(String(activeWorkout.sessionMinutes || 30))}" data-review-session-time></label>
         <div class="review-exercise-list">${exerciseRows}</div>
@@ -1698,15 +1701,15 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         return `<article class="card quick-log-exercise" data-quick-log-index="${index}">
           <label class="quick-log-complete"><input type="checkbox" data-quick-complete><span><strong>${esc(exercise.name)}</strong><small>Mark this exercise completed</small></span></label>
           <div class="quick-log-fields">
-            <label>Sets<input type="number" min="1" max="20" step="1" inputmode="numeric" data-quick-field="sets" placeholder="${setCount}" disabled></label>
-            <label>Reps per set<input type="number" min="1" max="99" step="1" inputmode="numeric" data-quick-field="reps" placeholder="${reps}" disabled></label>
-            <label>Load (${esc(activeWorkout.weightUnit)}) · optional<input type="number" min="0" max="1500" step="0.1" inputmode="decimal" data-quick-field="weight" placeholder="${metric.weight}" disabled></label>
+            <label>Sets<input type="number" min="1" max="20" step="1" inputmode="numeric" data-quick-field="sets" placeholder="${setCount}"></label>
+            <label>Reps per set<input type="number" min="1" max="99" step="1" inputmode="numeric" data-quick-field="reps" placeholder="${reps}"></label>
+            <label>Load (${esc(activeWorkout.weightUnit)}) · optional<input type="number" min="0" max="1500" step="0.1" inputmode="decimal" data-quick-field="weight" placeholder="${metric.weight}"></label>
           </div>
           <details class="quick-log-advanced"><summary>Other metrics · optional</summary><div class="quick-log-fields">
-            <label>Minutes<input type="number" min="0" max="1440" step="1" inputmode="numeric" data-quick-field="duration" placeholder="${metric.duration}" disabled></label>
-            <label>Distance<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="distance" placeholder="${metric.distance}" disabled></label>
-            <label>Speed<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="speed" placeholder="${metric.speed}" disabled></label>
-            <label>Rest seconds<input type="number" min="0" max="1800" step="1" inputmode="numeric" data-quick-field="rest" placeholder="${metric.rest}" disabled></label>
+            <label>Minutes<input type="number" min="0" max="1440" step="1" inputmode="numeric" data-quick-field="duration" placeholder="${metric.duration}"></label>
+            <label>Distance<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="distance" placeholder="${metric.distance}"></label>
+            <label>Speed<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="speed" placeholder="${metric.speed}"></label>
+            <label>Rest seconds<input type="number" min="0" max="1800" step="1" inputmode="numeric" data-quick-field="rest" placeholder="${metric.rest}"></label>
           </div></details>
         </article>`;
       }).join("");
