@@ -21,9 +21,10 @@ export const MUSCLE_GROUPS = {
   Chest: ["Chest"],
   Back: ["Back"],
   Shoulders: ["Shoulders"],
-  Arms: ["biceps", "triceps"],
+  Arms: ["biceps", "triceps", "Arms"],
   Legs: ["Legs", "glutes"],
   Core: ["abs", "Core"],
+  "Full body": ["Full body/Cardio"],
 };
 
 export const MAIN_MUSCLE_GROUPS = Object.keys(MUSCLE_GROUPS);

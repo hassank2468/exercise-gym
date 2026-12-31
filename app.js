@@ -114,6 +114,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   let libraryFilter = "all";
   let libraryMuscleFilter = "all";
   let librarySearch = "";
+  let pickerSearch = "";
   let videoExperienceLevel = "beginner";
   let timerInterval = null;
   let timerRemaining = 60;
@@ -1109,6 +1110,17 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     applyLibrarySearch();
   }
 
+  function matchesPickerSearch(exercise, term) {
+    const fields = [
+      exercise.name,
+      exercise.category,
+      exercise.machine,
+      exercise.muscleGroup || "",
+      (exercise.cues || []).join(" ")
+    ].join(" ").toLocaleLowerCase();
+    return fields.includes(term);
+  }
+
   function renderExercisePicker() {
     const intro = {
       bodyweight: "Your five-movement bodyweight routine is included. Add optional floor-based variations if they feel comfortable.",
@@ -1124,10 +1136,18 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
 
     // Core machines section (can exclude/deselect)
-    const coreExercises = getCoreExercises();
+    const coreExercises = getCoreExercises().filter((exercise) =>
+      matchesPickerSearch(exercise, pickerSearch));
     const coreContainer = document.getElementById("picker-core-options");
+    const coreEmpty = document.getElementById("picker-core-empty");
     if (coreContainer) {
-      const coreList = coreExercises.map((exercise) => {
+      if (pickerSearch && coreExercises.length === 0) {
+        coreContainer.innerHTML = "";
+        coreEmpty.textContent = `No core machines match "${pickerSearch}".`;
+        coreEmpty.hidden = false;
+      } else {
+        coreEmpty.hidden = true;
+        const coreList = coreExercises.map((exercise) => {
         const templateId = getExerciseTemplateId(exercise);
         const isExcluded = excluded.has(templateId);
         return `
@@ -1137,23 +1157,33 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
             <span class="picker-option-check" aria-hidden="true">${isExcluded ? "+" : "✓"}</span>
           </label>`;
       }).join("");
-      coreContainer.innerHTML = coreList;
+        coreContainer.innerHTML = coreList;
+      }
     }
 
     // Optional movements section (can add/select)
-    const availableExercises = getAvailableLibraryExercises();
+    const availableExercises = getAvailableLibraryExercises().filter((exercise) =>
+      matchesPickerSearch(exercise, pickerSearch));
     const optionalContainer = document.getElementById("picker-optional-options");
+    const optionalEmpty = document.getElementById("picker-optional-empty");
     if (optionalContainer) {
-      const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
-      document.getElementById("picker-selected-count").textContent = `${activeCount} ${activeCount === 1 ? "movement" : "movements"} selected`;
-      optionalContainer.innerHTML = availableExercises.map((exercise) => `
+      if (pickerSearch && availableExercises.length === 0) {
+        optionalContainer.innerHTML = "";
+        optionalEmpty.textContent = `No optional movements match "${pickerSearch}".`;
+        optionalEmpty.hidden = false;
+      } else {
+        optionalEmpty.hidden = true;
+        const activeCount = availableExercises.filter((exercise) => selected.has(exercise.id)).length;
+        document.getElementById("picker-selected-count").textContent = `${activeCount} ${activeCount === 1 ? "movement" : "movements"} selected`;
+        optionalContainer.innerHTML = availableExercises.map((exercise) => `
         <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
           <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
           <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
           <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
         </label>`).join("");
+        }
+      }
     }
-  }
 
   function sessionsThisWeek() {
     const now = new Date();
@@ -1704,7 +1734,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
 
     function renderWorkoutReview(reviewContent) {
-      const exerciseRows = activeWorkout.exercises.map((exercise) => {
+      const exerciseRows = activeWorkout.exercises.map((exercise, index) => {
         const id = getExerciseTemplateId(exercise);
         const metric = getExerciseMetrics(exercise);
         const reviewRows = metricFieldsFor(exercise).map((name) => {
@@ -1720,6 +1750,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           return metricField(name, metric[name], activeWorkout.weightUnit, "review-field", config.max, config.step);
         }).join("");
         return `<article class="card review-exercise" data-review-exercise="${esc(id)}">
+          <span class="exercise-number">${index + 1}</span>
           <label class="review-exercise-toggle"><input type="checkbox" data-review-include checked><span><strong>${esc(exercise.name)}</strong><small>Recommended starting point · adjust or remove for this session</small></span></label>
           <div class="review-metrics">${reviewRows}</div>
         </article>`;
@@ -1799,6 +1830,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           return metricField(name, metric[name], activeWorkout.weightUnit, "quick-field", config.max, config.step, config.label, config.placeholder);
         }).join("");
         return `<article class="card quick-log-exercise" data-quick-log-index="${index}">
+          <span class="exercise-number">${index + 1}</span>
           <label class="quick-log-complete"><input type="checkbox" data-quick-complete><span><strong>${esc(exercise.name)}</strong><small>Mark this exercise completed</small></span></label>
           <div class="quick-log-fields">${quickRows}</div>
         </article>`;
@@ -2508,6 +2540,11 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (event.target.id === "library-search") {
       librarySearch = event.target.value;
       applyLibrarySearch();
+      return;
+    }
+    if (event.target.id === "picker-search") {
+      pickerSearch = event.target.value;
+      renderExercisePicker();
       return;
     }
     if (event.target.id === "profile-age") {

@@ -410,6 +410,7 @@ h1 em { color: var(--orange); font-weight: 400; }
 .exercise-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .exercise-count { color: var(--muted); font-size: 9px; }
 .exercise-count strong { color: var(--green); }
+.exercise-number { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 9px; font-weight: 700; flex: 0 0 auto; margin-right: 8px; }
 .exercise-tag { padding: 5px 8px; border-radius: 4px; background: var(--soft); color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
 .exercise-panel h2 { margin-bottom: 6px; font-family: "DM Serif Display", Georgia, serif; font-size: 27px; font-weight: 400; }
 .exercise-load { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 13px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--white); color: var(--green); font-size: 9px; }
@@ -690,6 +691,7 @@ h1 em { color: var(--orange); font-weight: 400; }
 .picker-section[open] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .picker-section[open] .picker-options { max-height: min(48vh, 380px); overflow-y: auto; }
 .picker-section-body { padding: 0 2px 10px; }
+.picker-empty { color: var(--muted); font-size: 10px; padding: 12px 14px; text-align: center; }
 html[data-theme="dark"] .picker-section { background: var(--paper); border-color: var(--line); }
 .dialog-submit { width: 100%; margin-top: 19px; }
 .safety-dialog { width: min(680px, calc(100vw - 32px)); padding: 32px; }
