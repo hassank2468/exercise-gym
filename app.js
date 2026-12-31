@@ -101,6 +101,8 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   let saveTimer = null;
   let saveQueue = Promise.resolve(true);
   let saveRevision = 0;
+  let syncFailed = false;
+  let connectionNoticeTimer = null;
   let selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
   let activeWorkout = null;
   let libraryFilter = "all";
@@ -170,6 +172,40 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     status.textContent = message;
     status.classList.toggle("sync-error", Boolean(failed));
     document.getElementById("retry-sync").hidden = !failed;
+    syncFailed = Boolean(failed);
+  }
+
+  function showConnectionNotice(message, restored = false) {
+    const notice = document.getElementById("connection-notice");
+    if (!notice) return;
+    window.clearTimeout(connectionNoticeTimer);
+    notice.textContent = message;
+    notice.classList.toggle("connection-restored", restored);
+    notice.hidden = false;
+  }
+
+  function hideConnectionNoticeLater() {
+    connectionNoticeTimer = window.setTimeout(() => {
+      const notice = document.getElementById("connection-notice");
+      if (notice) notice.hidden = true;
+    }, 5000);
+  }
+
+  async function handleConnectionRestored() {
+    if (!syncFailed || !currentUser) {
+      showConnectionNotice("Connection restored. If a save failed, retry sync from your account menu.", true);
+      hideConnectionNoticeLater();
+      return;
+    }
+
+    showConnectionNotice("Connection restored. Retrying your latest progress save…", true);
+    const saved = await saveState(true);
+    if (saved) {
+      showConnectionNotice("Your latest progress is synced.", true);
+      hideConnectionNoticeLater();
+    } else {
+      showConnectionNotice("Connection restored, but progress could not sync. Use Retry sync in your account menu.");
+    }
   }
 
   async function writeProgress(userId, snapshot, revision) {
@@ -223,6 +259,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   function setAuthenticated(isAuthenticated) {
     const shell = document.getElementById("app-shell");
     const gate = document.getElementById("auth-gate");
+    document.body.classList.toggle("authenticated", isAuthenticated);
     shell.inert = !isAuthenticated;
     shell.setAttribute("aria-hidden", String(!isAuthenticated));
     shell.hidden = !isAuthenticated;
@@ -1717,6 +1754,17 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
   });
 
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, button, a, [role='button']"))) return;
+    const search = document.getElementById("library-search");
+    if (!search || document.getElementById("app-shell").hidden) return;
+    event.preventDefault();
+    showView("library");
+    if (document.getElementById("library-view").classList.contains("active")) search.focus();
+  });
+
   document.addEventListener("input", (event) => {
     if (event.target.id === "library-search") {
       librarySearch = event.target.value;
@@ -1827,6 +1875,16 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
+  window.addEventListener("offline", () => {
+    showConnectionNotice("Your device is offline. Sign-in and progress sync may be unavailable; avoid refreshing or signing out until changes are saved.");
+  });
+  window.addEventListener("online", () => {
+    void handleConnectionRestored();
+  });
+
   setAuthenticated(false);
+  if (window.navigator.onLine === false) {
+    showConnectionNotice("Your device is offline. Sign-in and progress sync may be unavailable.");
+  }
   void initializeAuthentication();
 })();

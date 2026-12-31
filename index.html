@@ -11,6 +11,8 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
+    <a class="skip-link" href="#app-main">Skip to main content</a>
+    <p class="connection-notice" id="connection-notice" role="status" aria-live="polite" hidden></p>
     <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
       <article class="card auth-card">
         <div class="auth-brand">
@@ -73,7 +75,7 @@
         </div>
       </aside>
 
-      <main class="main-content">
+      <main class="main-content" id="app-main" tabindex="-1">
         <header class="topbar">
           <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
           <div class="topbar-right">
@@ -316,7 +318,8 @@
           <div class="library-toolbar card">
             <label class="library-search" for="library-search">
               <span aria-hidden="true">⌕</span>
-              <input id="library-search" type="search" placeholder="Search equipment or a movement" autocomplete="off">
+              <input id="library-search" type="search" placeholder="Search equipment or a movement" autocomplete="off" aria-keyshortcuts="/">
+              <kbd class="search-shortcut" aria-hidden="true">/</kbd>
             </label>
             <label class="video-level-control" for="video-level-filter">
               <span>YouTube demo level</span>

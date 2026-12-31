@@ -63,3 +63,5 @@ Then open `http://localhost:4173`. You can also open `index.html` directly in a 
 Run the dependency-free syntax checks and unit tests with `npm run check` and `npm test`.
 
 The interface uses system fonts and makes no third-party font requests. For local sign-in, copy `config.example.js` to the ignored `config.js` file and set `supabaseUrl` and `supabaseAnonKey`; leave them blank to keep the sign-in gate locked.
+
+The interface uses a responsive, touch-ready layout: phone navigation stays near the thumb zone, tablet views use bottom navigation and flexible panels, and laptop and desktop layouts preserve a compact sidebar with scannable multi-column content. Controls have 44px minimum touch targets where practical, and the interface includes visible keyboard focus, a skip link, and `/` to focus exercise search. If the device loses network access, the app warns that account progress may not sync and retries the latest in-memory save after reconnection when a sync failure was detected; avoid refreshing or signing out until the sync status confirms your changes were saved.
