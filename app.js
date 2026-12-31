@@ -9,6 +9,8 @@ import { createProgressRepository } from "./src/services/progress-repository.js"
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
 import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
+import { createQuickWorkoutLog } from "./src/lib/workout-log.js";
+import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutineTemplate as sanitizeRoutineTemplateData } from "./src/lib/routine-templates.js";
 
 (() => {
   "use strict";
@@ -23,6 +25,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   } = appData;
   let feedbackRepository = null;
   let progressRepository = null;
+  let feedbackTotal = 0;
   const systemThemeQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   let themePreference = "device";
   try {
@@ -101,6 +104,8 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   let saveTimer = null;
   let saveQueue = Promise.resolve(true);
   let saveRevision = 0;
+  let syncFailed = false;
+  let connectionNoticeTimer = null;
   let selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
   let activeWorkout = null;
   let libraryFilter = "all";
@@ -115,19 +120,24 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 
   function createDefaultState() {
     return {
-      target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [],
+      target: 3, goal: "feel", customGoal: "", workouts: [], addedExerciseIds: [], excludedExerciseIds: [],
+      exerciseMetrics: {}, routineTemplates: [], activeRoutineId: null,
       trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
   }
 
   function loadState(saved) {
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return createDefaultState();
-    return {
+    const result = {
       target: saved.target === 4 ? 4 : 3,
       goal: Object.prototype.hasOwnProperty.call(PREFERENCE_GOALS, saved.goal) ? saved.goal : "feel",
       customGoal: typeof saved.customGoal === "string" ? saved.customGoal.slice(0, 100) : "",
       workouts: Array.isArray(saved.workouts) ? saved.workouts.map(sanitizeWorkout).filter(Boolean).slice(-200) : [],
       addedExerciseIds: Array.isArray(saved.addedExerciseIds) ? [...new Set(saved.addedExerciseIds.filter((id) => ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id)))] : [],
+      excludedExerciseIds: Array.isArray(saved.excludedExerciseIds) ? [...new Set(saved.excludedExerciseIds.filter((id) => LIBRARY_CATALOG.some((exercise) => exercise.id === id && exercise.isCore)))] : [],
+      exerciseMetrics: sanitizeExerciseMetrics(saved.exerciseMetrics),
+      routineTemplates: Array.isArray(saved.routineTemplates) ? saved.routineTemplates.map(sanitizeRoutineTemplate).filter(Boolean).slice(0, 20) : [],
+      activeRoutineId: null,
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
       trainingStyle: ["bodyweight", "boxercise"].includes(saved.trainingStyle) ? saved.trainingStyle : "strength",
       displayName: typeof saved.displayName === "string" ? saved.displayName.trim().slice(0, 80) : "",
@@ -138,6 +148,23 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
         ? [...new Set(saved.healthConsiderations.filter((id) => HEALTH_CONSIDERATIONS.some((item) => item.id === id)))]
         : []
     };
+    const activeRoutine = result.routineTemplates.find((routine) => routine.id === saved.activeRoutineId);
+    result.activeRoutineId = activeRoutine ? activeRoutine.id : null;
+    return result;
+  }
+
+  function boundedMetric(value, max) {
+    if (value === "" || value === null || value === undefined) return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.min(max, number)) : null;
+  }
+
+  function sanitizeExerciseMetrics(metrics) {
+    return sanitizeExerciseMetricsData(metrics, LIBRARY_CATALOG.map((exercise) => exercise.id));
+  }
+
+  function sanitizeRoutineTemplate(template) {
+    return sanitizeRoutineTemplateData(template, LIBRARY_CATALOG.map((exercise) => exercise.id));
   }
 
   function sanitizeWorkout(workout) {
@@ -150,10 +177,19 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       location: workout.location === "home" ? "home" : "gym",
       trainingStyle: ["bodyweight", "boxercise"].includes(workout.trainingStyle) ? workout.trainingStyle : "strength",
       minutes: Math.max(0, Math.min(1440, Number(workout.minutes) || 0)),
+      weightUnit: workout.weightUnit === "lb" ? "lb" : "kg",
       notes: typeof workout.notes === "string" ? workout.notes.slice(0, 500) : "",
       completedSets: Math.max(0, Number(workout.completedSets) || 0),
       exercises: workout.exercises.filter((exercise) => exercise && typeof exercise.name === "string" && Array.isArray(exercise.sets)).map((exercise) => ({
         name: exercise.name.slice(0, 100),
+        completed: exercise.completed === true || exercise.sets.some((set) => set && set.done === true),
+        weight: exercise.weight === null || exercise.weight === undefined || exercise.weight === ""
+          ? null
+          : Math.max(0, Math.min(1500, Number(exercise.weight) || 0)),
+        duration: boundedMetric(exercise.duration, 1440),
+        distance: boundedMetric(exercise.distance, 1000),
+        speed: boundedMetric(exercise.speed, 1000),
+        rest: boundedMetric(exercise.rest, 1800),
         controlled: exercise.controlled === true,
         sets: exercise.sets.filter((set) => set && typeof set === "object").slice(0, 20).map((set) => ({
           reps: Math.max(0, Math.min(99, Number(set.reps) || 0)),
@@ -170,6 +206,40 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     status.textContent = message;
     status.classList.toggle("sync-error", Boolean(failed));
     document.getElementById("retry-sync").hidden = !failed;
+    syncFailed = Boolean(failed);
+  }
+
+  function showConnectionNotice(message, restored = false) {
+    const notice = document.getElementById("connection-notice");
+    if (!notice) return;
+    window.clearTimeout(connectionNoticeTimer);
+    notice.textContent = message;
+    notice.classList.toggle("connection-restored", restored);
+    notice.hidden = false;
+  }
+
+  function hideConnectionNoticeLater() {
+    connectionNoticeTimer = window.setTimeout(() => {
+      const notice = document.getElementById("connection-notice");
+      if (notice) notice.hidden = true;
+    }, 5000);
+  }
+
+  async function handleConnectionRestored() {
+    if (!syncFailed || !currentUser) {
+      showConnectionNotice("Connection restored. If a save failed, retry sync from your account menu.", true);
+      hideConnectionNoticeLater();
+      return;
+    }
+
+    showConnectionNotice("Connection restored. Retrying your latest progress save…", true);
+    const saved = await saveState(true);
+    if (saved) {
+      showConnectionNotice("Your latest progress is synced.", true);
+      hideConnectionNoticeLater();
+    } else {
+      showConnectionNotice("Connection restored, but progress could not sync. Use Retry sync in your account menu.");
+    }
   }
 
   async function writeProgress(userId, snapshot, revision) {
@@ -223,6 +293,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   function setAuthenticated(isAuthenticated) {
     const shell = document.getElementById("app-shell");
     const gate = document.getElementById("auth-gate");
+    document.body.classList.toggle("authenticated", isAuthenticated);
     shell.inert = !isAuthenticated;
     shell.setAttribute("aria-hidden", String(!isAuthenticated));
     shell.hidden = !isAuthenticated;
@@ -246,6 +317,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       currentUser = null;
       feedbackRequestGeneration += 1;
       feedbackItems = [];
+      feedbackTotal = 0;
       feedbackOffset = 0;
       feedbackHasMore = false;
       feedbackLoading = false;
@@ -263,6 +335,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     currentUser = null;
     feedbackRequestGeneration += 1;
     feedbackItems = [];
+    feedbackTotal = 0;
     feedbackOffset = 0;
     feedbackHasMore = false;
     feedbackLoading = false;
@@ -557,6 +630,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   function renderFeedback() {
     const list = document.getElementById("feedback-list");
     const statusMessage = document.getElementById("feedback-status-message");
+    const countMessage = document.getElementById("feedback-count");
     const loadMore = document.getElementById("feedback-load-more");
     const refresh = document.getElementById("refresh-feedback");
     const guestNotice = document.getElementById("feedback-guest-note");
@@ -571,11 +645,24 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     refresh.disabled = feedbackLoading;
     loadMore.hidden = !feedbackHasMore;
     loadMore.disabled = feedbackLoading;
+    const statusFilter = document.getElementById("feedback-status-filter").value;
+    const categoryFilter = document.getElementById("feedback-category-filter").value;
+    const selectedStatus = FEEDBACK_STATUSES.find(({ value }) => value === statusFilter);
+    const selectedCategory = FEEDBACK_CATEGORIES[categoryFilter];
+    const filterDescription = [
+      statusFilter === "all" ? "" : selectedStatus?.label.toLowerCase(),
+      categoryFilter === "all" ? "" : selectedCategory?.toLowerCase()
+    ].filter(Boolean).join(" · ");
+    const loadedEnd = Math.min(feedbackItems.length, feedbackTotal);
+    countMessage.textContent = feedbackLoading
+      ? feedbackItems.length ? "Updating feedback…" : "Loading feedback count…"
+      : `Showing ${feedbackItems.length ? `1–${loadedEnd}` : "0"} of ${feedbackTotal} ${filterDescription ? `${filterDescription} ` : ""}feedback ${feedbackTotal === 1 ? "item" : "items"}`;
+    loadMore.textContent = `Load more · ${feedbackItems.length} of ${feedbackTotal}`;
 
     if (!feedbackItems.length) {
       list.innerHTML = feedbackLoading || feedbackError
         ? ""
-        : '<div class="card feedback-empty"><strong>No feedback yet.</strong><p>Be the first to share an idea or something that could work better.</p></div>';
+        : `<div class="card feedback-empty"><strong>${filterDescription ? "No feedback matches these filters." : "No feedback yet."}</strong><p>${filterDescription ? "Try changing the status or type filters." : "Be the first to share an idea or something that could work better."}</p></div>`;
       return;
     }
 
@@ -597,11 +684,18 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
           ? `<div class="feedback-owner-response"><strong>App owner update</strong><p>${esc(ownerResponse)}</p></div>`
           : "";
       return `<article class="card feedback-item" data-feedback-id="${esc(item.id)}">
-        <div class="feedback-item-top"><span class="feedback-category">${esc(category)}</span><span class="feedback-status status-${esc(status.value)}">${esc(status.label)}</span></div>
-        <h3>${esc(item.title)}</h3>
-        <p class="feedback-body">${esc(item.body)}</p>
-        <div class="feedback-meta"><span>${item.user_id === currentUser.id ? "Your feedback" : "Community member"}</span><time datetime="${esc(item.created_at)}">${esc(formatDateTime(item.created_at))}</time></div>
-        ${ownerReview}
+        <details class="feedback-item-details">
+          <summary class="feedback-item-summary">
+            <div class="feedback-item-top"><span class="feedback-category">${esc(category)}</span><span class="feedback-status status-${esc(status.value)}">${esc(status.label)}</span></div>
+            <h3>${esc(item.title)}</h3>
+            <p class="feedback-preview">${esc(item.body)}</p>
+            <span class="feedback-meta"><span>${item.user_id === currentUser.id ? "Your feedback" : "Community member"}</span><time datetime="${esc(item.created_at)}">${esc(formatDateTime(item.created_at))}</time></span>
+          </summary>
+          <div class="feedback-expanded-content">
+            <p class="feedback-body">${esc(item.body)}</p>
+            ${ownerReview}
+          </div>
+        </details>
       </article>`;
     }).join("");
   }
@@ -616,21 +710,30 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     const request = ++feedbackRequestGeneration;
     const offset = reset ? 0 : feedbackOffset;
     const statusFilter = document.getElementById("feedback-status-filter").value;
+    const categoryFilter = document.getElementById("feedback-category-filter").value;
+    if (reset) {
+      feedbackItems = [];
+      feedbackTotal = 0;
+      feedbackOffset = 0;
+      feedbackHasMore = false;
+    }
     feedbackLoading = true;
     feedbackError = "";
     renderFeedback();
     try {
-      const { data, error } = await feedbackRepository.list({
+      const { data, error, count } = await feedbackRepository.list({
         offset,
         pageSize: FEEDBACK_PAGE_SIZE,
-        status: statusFilter
+        status: statusFilter,
+        category: categoryFilter
       });
       if (error) throw error;
       if (request !== feedbackRequestGeneration || currentUser?.id !== userId) return;
       const rows = Array.isArray(data) ? data : [];
       feedbackItems = reset ? rows : feedbackItems.concat(rows);
+      feedbackTotal = Number.isInteger(count) ? count : offset + rows.length;
       feedbackOffset = offset + rows.length;
-      feedbackHasMore = rows.length === FEEDBACK_PAGE_SIZE;
+      feedbackHasMore = feedbackOffset < feedbackTotal;
     } catch (error) {
       if (request !== feedbackRequestGeneration || currentUser?.id !== userId) return;
       console.error("Could not load the shared feedback board.", error);
@@ -778,8 +881,57 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 
   function getWorkoutExercises(location, style) {
     const selected = new Set(state.addedExerciseIds);
+    const excluded = new Set(state.excludedExerciseIds);
     const coreExercises = getCoreExercises(location, style);
-    return [...coreExercises, ...getAvailableLibraryExercises(location, style).filter((exercise) => selected.has(exercise.id))];
+    return [...coreExercises.filter((exercise) => !excluded.has(getExerciseTemplateId(exercise))), ...getAvailableLibraryExercises(location, style).filter((exercise) => selected.has(exercise.id))];
+  }
+
+  function getExerciseTemplateId(exercise) {
+    if (exercise.id) return exercise.id;
+    return LIBRARY_CATALOG.find((item) => item.name === exercise.name && item.isCore)?.id || `core-${exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  }
+
+  function getTemplateExerciseCatalog(location, style) {
+    return [...getCoreExercises(location, style), ...getAvailableLibraryExercises(location, style)].map((exercise) => ({
+      ...exercise,
+      templateId: getExerciseTemplateId(exercise)
+    }));
+  }
+
+  function getExerciseMetrics(exercise) {
+    const saved = state.exerciseMetrics[getExerciseTemplateId(exercise)] || {};
+    return {
+      sets: saved.sets ?? getSetCount(exercise),
+      reps: saved.reps ?? getTargetReps(exercise),
+      weight: saved.weight ?? "",
+      duration: saved.duration ?? "",
+      distance: saved.distance ?? "",
+      speed: saved.speed ?? "",
+      rest: saved.rest ?? ""
+    };
+  }
+
+  function routineById(id) {
+    return state.routineTemplates.find((routine) => routine.id === id);
+  }
+
+  function applyRoutineTemplate(routine) {
+    if (!routine) return;
+    state.target = routine.target;
+    state.trainingLocation = routine.location;
+    state.trainingStyle = routine.trainingStyle;
+    const catalog = getTemplateExerciseCatalog(routine.location, routine.trainingStyle);
+    const allowed = new Set(catalog.map((exercise) => exercise.templateId));
+    const chosen = new Set(routine.exerciseIds.filter((id) => allowed.has(id)));
+    const coreIds = new Set(getCoreExercises(routine.location, routine.trainingStyle).map(getExerciseTemplateId));
+    state.excludedExerciseIds = [...coreIds].filter((id) => !chosen.has(id));
+    state.addedExerciseIds = [...chosen].filter((id) => !coreIds.has(id) && ALL_LIBRARY_EXERCISES.some((exercise) => exercise.id === id));
+    state.exerciseMetrics = sanitizeExerciseMetrics(routine.exerciseMetrics);
+    state.activeRoutineId = routine.id;
+    selectedPlanDay = getSchedule()[0];
+    saveState();
+    renderAll();
+    showToast(`"${routine.name}" is ready to use.`);
   }
 
   function renderVideoSearchLink(exerciseName) {
@@ -1041,7 +1193,100 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       </button>`;
     }).join("");
     planList.innerHTML = `<div class="schedule-head"><span>DAY</span><span>YOUR PLAN</span><span>STATUS</span></div>${rows}`;
+    renderRoutineTemplates();
     renderPlanDetail(selectedPlanDay);
+  }
+
+  function renderRoutineTemplates() {
+    const container = document.getElementById("routine-templates");
+    const routineCards = state.routineTemplates.map((routine) => {
+      const selected = new Set(routine.exerciseIds);
+      const options = getTemplateExerciseCatalog(routine.location, routine.trainingStyle);
+      const exerciseRows = options.map((exercise) => {
+        const metric = routine.exerciseMetrics[exercise.templateId] || {
+          sets: getSetCount(exercise), reps: getTargetReps(exercise), weight: "", duration: "", distance: "", speed: "", rest: ""
+        };
+        const field = (name, label, max, step = "1") => `<label>${label}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-routine-metric="${name}" value="${metric[name] ?? ""}" aria-label="${esc(exercise.name)} ${label.toLowerCase()}"></label>`;
+        return `<div class="routine-exercise-row" data-routine-exercise="${esc(exercise.templateId)}">
+          <label class="routine-exercise-name"><input type="checkbox" data-routine-include ${selected.has(exercise.templateId) ? "checked" : ""}><span><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category || exercise.machine || "Exercise")}</small></span></label>
+          <div class="routine-metrics">${field("sets", "Sets", 20)}${field("reps", "Reps", 99)}${field("weight", `Load (${routine.weightUnit})`, 1500, "0.1")}${field("duration", "Minutes", 1440)}${field("distance", "Distance", 1000, "0.1")}${field("speed", "Speed", 1000, "0.1")}${field("rest", "Rest seconds", 1800)}</div>
+        </div>`;
+      }).join("");
+      return `<article class="routine-template card">
+        <div class="routine-template-heading"><div><h3>${esc(routine.name)}${state.activeRoutineId === routine.id ? " · Active" : ""}</h3><p>${routine.target} days · ${esc(getTrainingStyleLabel(routine.trainingStyle, routine.location))} · ${routine.exerciseIds.length} exercises</p></div><div class="routine-template-actions"><button class="button button-outline" type="button" data-apply-routine="${esc(routine.id)}">Use schedule</button><button class="text-button routine-delete" type="button" data-delete-routine="${esc(routine.id)}" aria-label="Delete ${esc(routine.name)}">Delete</button></div></div>
+        <details class="routine-editor"><summary>Edit schedule and exercise recommendations</summary>
+          <form class="routine-edit-form" data-edit-routine="${esc(routine.id)}">
+            <div class="routine-settings">
+              <label>Schedule name<input type="text" name="name" maxlength="60" required value="${esc(routine.name)}"></label>
+              <label>Days per week<select name="target"><option value="3"${routine.target === 3 ? " selected" : ""}>3 days</option><option value="4"${routine.target === 4 ? " selected" : ""}>4 days</option></select></label>
+              <label>Session estimate (minutes)<input type="number" name="sessionMinutes" min="5" max="240" step="1" value="${routine.sessionMinutes}"></label>
+              <label>Weight unit<select name="weightUnit"><option value="kg"${routine.weightUnit === "kg" ? " selected" : ""}>kg</option><option value="lb"${routine.weightUnit === "lb" ? " selected" : ""}>lb</option></select></label>
+            </div>
+            <p class="routine-guidance">Starting points are beginner-first and are not adjusted for age, experience, or health. Loads, pace, distance, and duration are optional personal values—not prescriptions. Ask a qualified instructor to help choose machine settings and weights.</p>
+            <div class="routine-exercise-list">${exerciseRows}</div>
+            <div class="routine-edit-submit"><button class="button button-dark" type="submit">Save schedule</button></div>
+          </form>
+        </details>
+      </article>`;
+    }).join("");
+    container.innerHTML = `<div class="routine-manager-heading"><div><p class="eyebrow">PLAN AHEAD</p><h2>Workout schedules</h2><p>Keep up to 20 named schedules, with editable exercise lists and optional metric defaults.</p></div><form id="create-routine-form"><label class="visually-hidden" for="new-routine-name">New schedule name</label><input id="new-routine-name" name="name" maxlength="60" required placeholder="e.g. Home routine"><button class="button button-dark" type="submit">Save current plan</button></form></div>
+      <p class="routine-recommendation-note">The current defaults are shown below before every workout so you can confirm or change them. Load, speed, and distance are left to your own equipment and comfort; no automatic increases.</p>
+      <div class="routine-template-list">${routineCards || `<p class="routine-empty">No saved schedules yet. Name your current plan above to keep it for later.</p>`}</div>`;
+  }
+
+  function saveCurrentAsRoutine(name) {
+    if (state.routineTemplates.length >= 20) {
+      showToast("You can keep up to 20 schedules. Delete one before adding another.");
+      return;
+    }
+    const exercises = getWorkoutExercises();
+    const routine = sanitizeRoutineTemplate({
+      id: window.crypto?.randomUUID?.() || `routine-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      target: state.target,
+      location: state.trainingLocation,
+      trainingStyle: state.trainingStyle,
+      sessionMinutes: state.trainingStyle === "strength" && state.trainingLocation === "gym" ? 35 : 25,
+      weightUnit: routineById(state.activeRoutineId)?.weightUnit || state.weightUnit,
+      exerciseIds: exercises.map(getExerciseTemplateId),
+      exerciseMetrics: Object.fromEntries(exercises.map((exercise) => [getExerciseTemplateId(exercise), getExerciseMetrics(exercise)]))
+    });
+    if (!routine) return;
+    state.routineTemplates.unshift(routine);
+    state.activeRoutineId = routine.id;
+    saveState();
+    renderAll();
+    showToast(`"${routine.name}" saved. You can create another schedule without replacing it.`);
+  }
+
+  function updateRoutineFromForm(form) {
+    const routine = routineById(form.dataset.editRoutine);
+    if (!routine || !form.reportValidity()) return;
+    const exerciseRows = [...form.querySelectorAll("[data-routine-exercise]")];
+    const exerciseIds = exerciseRows.filter((row) => row.querySelector("[data-routine-include]").checked).map((row) => row.dataset.routineExercise);
+    if (!exerciseIds.length) {
+      showToast("Keep at least one exercise in this schedule.");
+      return;
+    }
+    const exerciseMetrics = Object.fromEntries(exerciseRows.map((row) => {
+      const metric = {};
+      row.querySelectorAll("[data-routine-metric]").forEach((input) => {
+        metric[input.dataset.routineMetric] = input.value === "" ? null : Number(input.value);
+      });
+      return [row.dataset.routineExercise, metric];
+    }));
+    routine.name = form.elements.name.value.trim().slice(0, 60);
+    routine.target = Number(form.elements.target.value) === 4 ? 4 : 3;
+    routine.sessionMinutes = boundedMetric(form.elements.sessionMinutes.value, 240) || 30;
+    routine.weightUnit = form.elements.weightUnit.value === "lb" ? "lb" : "kg";
+    routine.exerciseIds = exerciseIds;
+    routine.exerciseMetrics = sanitizeExerciseMetrics(exerciseMetrics);
+    if (state.activeRoutineId === routine.id) applyRoutineTemplate(routine);
+    else {
+      saveState();
+      renderAll();
+      showToast(`"${routine.name}" updated.`);
+    }
   }
 
   function renderPlanDetail(day) {
@@ -1054,16 +1299,18 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     const location = getTrainingLocation();
     const cardio = getCardio(session, location);
-    const coreExercises = getCoreExercises(location);
-    const addOns = getWorkoutExercises(location).slice(coreExercises.length);
+    const allExercises = getWorkoutExercises(location);
+    const coreIds = new Set(getCoreExercises(location).map(getExerciseTemplateId));
+    const coreExercises = allExercises.filter((exercise) => coreIds.has(getExerciseTemplateId(exercise)));
+    const addOns = allExercises.filter((exercise) => !coreIds.has(getExerciseTemplateId(exercise)));
     const addOnLine = addOns.length
       ? `${addOns.map((exercise) => `<li>${esc(exercise.name)} · ${getSetCount(exercise)} × ${esc(exercise.repLabel)}</li>`).join("")}<li>Allow extra time for optional movements</li>`
       : "";
     const core = state.trainingStyle === "boxercise"
       ? `${coreExercises.length} non-contact boxercise drills · 2 sets each`
       : state.trainingStyle === "bodyweight"
-        ? `${coreExercises.length} bodyweight movements · 2 × 8 each`
-        : state.trainingLocation === "home" ? "3 bodyweight movements · 2 × 8 each" : "5 core machines · 3 × 10 each";
+        ? `${coreExercises.length} bodyweight movements · beginner set/rep guidance shown before starting`
+        : state.trainingLocation === "home" ? `${coreExercises.length} home strength movements · editable sets and reps` : `${coreExercises.length} core machines · editable sets and reps`;
     const warmUp = `${cardio.duration} easy warm-up`;
     const safety = state.trainingStyle === "boxercise"
       ? "<li>Keep punches light and in the air; no contact, bag work, weights, or jumping</li>"
@@ -1092,8 +1339,21 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       historyList.innerHTML = (historyExpanded ? entries : entries.slice(0, 12)).map(({ workout, index }) => {
         const doneSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
         const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
-        const full = totalSets > 0 && doneSets === totalSets;
-        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${esc(getTrainingStyleLabel(workout.trainingStyle, workout.location))} · Session ${workout.session} · ${getCardio(workout.session, workout.location, workout.trainingStyle).name}</strong><small>${formatDateTime(workout.date, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
+        const doneExercises = workout.exercises.filter((exercise) => exercise.completed || exercise.sets.some((set) => set.done)).length;
+        const full = workout.exercises.length > 0 && doneExercises === workout.exercises.length;
+        const exerciseDetails = workout.exercises.map((exercise) => {
+          const reps = exercise.sets.filter((set) => set.reps > 0).map((set) => set.reps);
+          const sets = exercise.sets.length ? `${exercise.sets.length} sets${reps.length ? ` · ${reps.join(", ")} reps` : " · reps not logged"}` : "No set details";
+          const load = exercise.weight === null || exercise.weight === undefined ? "" : ` · ${exercise.weight} ${workout.weightUnit || "kg"}`;
+          const extras = [
+            exercise.duration !== null ? `${exercise.duration} min` : "",
+            exercise.distance !== null ? `${exercise.distance} distance` : "",
+            exercise.speed !== null ? `${exercise.speed} speed` : "",
+            exercise.rest !== null ? `${exercise.rest} sec rest` : ""
+          ].filter(Boolean).join(" · ");
+          return `<li><strong>${esc(exercise.name)}</strong><span>${exercise.completed ? "Completed" : "Not completed"}${exercise.completed && exercise.sets.length ? ` · ${sets}` : ""}${load}${extras ? ` · ${extras}` : ""}</span></li>`;
+        }).join("");
+        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${esc(getTrainingStyleLabel(workout.trainingStyle, workout.location))} · Session ${workout.session} · ${esc(getCardio(workout.session, workout.location, workout.trainingStyle).name)}</strong><small>${formatDateTime(workout.date, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · ${doneExercises}/${workout.exercises.length} exercises · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small><details class="history-exercise-details"><summary>Exercise log</summary><ul>${exerciseDetails}</ul></details></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
       }).join("");
     }
     renderProgressChart();
@@ -1203,7 +1463,12 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 
   function showView(name) {
     if (activeWorkout && name !== "workout") {
-      const leave = window.confirm("Leave your current workout? Your checked sets won't be saved until you finish.");
+      const message = activeWorkout.mode === "review"
+        ? "Leave this workout review? You will need to start again before your session."
+        : activeWorkout.mode === "quick-log"
+          ? "Leave the after-workout log? It will not be saved."
+          : "Leave your current workout? Your checked sets won't be saved until you finish.";
+      const leave = window.confirm(message);
       if (!leave) return;
       stopTimer();
       activeWorkout = null;
@@ -1226,7 +1491,8 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     stopTimer();
     const trainingStyle = state.trainingStyle;
     const location = getTrainingLocation(trainingStyle);
-    activeWorkout = { session: session || (state.workouts.length % 2 === 0 ? "A" : "B"), location, trainingStyle, index: 0, exercises: getWorkoutExercises(location, trainingStyle), sets: {}, controlled: {}, startedAt: Date.now(), finished: false };
+    const activeRoutine = routineById(state.activeRoutineId);
+    activeWorkout = { session: session || (state.workouts.length % 2 === 0 ? "A" : "B"), location, trainingStyle, mode: "review", index: 0, exercises: getWorkoutExercises(location, trainingStyle), sets: {}, controlled: {}, startedAt: Date.now(), sessionMinutes: activeRoutine?.sessionMinutes || (trainingStyle === "strength" && location === "gym" ? 35 : 25), weightUnit: activeRoutine?.weightUnit || state.weightUnit, finished: false };
     renderWorkout();
     showView("workout");
   }
@@ -1242,6 +1508,32 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     const session = activeWorkout.session;
     const cardio = getCardio(session, activeWorkout.location, activeWorkout.trainingStyle);
     document.getElementById("workout-session-chip").textContent = `${getTrainingStyleLabel(activeWorkout.trainingStyle, activeWorkout.location).toUpperCase()} · SESSION ${session} · ${cardio.name.toUpperCase()}`;
+    const earlySaveButton = document.getElementById("save-workout-early");
+    earlySaveButton.hidden = activeWorkout.mode !== "guided";
+    if (activeWorkout.mode === "review") {
+      renderWorkoutReview(content);
+      return;
+    }
+    if (activeWorkout.mode === "focus") {
+      const exerciseList = activeWorkout.exercises.map((exercise) => `<li>${esc(exercise.name)} · ${exercise.setCount} × ${esc(exercise.repLabel)}${exercise.weight !== null && exercise.weight !== undefined && exercise.weight !== "" ? ` · ${exercise.weight} ${esc(activeWorkout.weightUnit)}` : ""}</li>`).join("");
+      content.innerHTML = `<div class="card focus-session-card">
+        <span class="completion-mark" aria-hidden="true">✳</span>
+        <p class="eyebrow">YOUR SESSION IS READY</p>
+        <h1>Focus on your workout.<br><em>We’ll log it after.</em></h1>
+        <p class="focus-session-copy">Put your device away while you move. When you’re finished, come back to mark what you did and optionally add sets, reps, and load.</p>
+        <div class="focus-session-overview"><strong>${activeWorkout.exercises.length} planned exercises</strong><ul>${exerciseList}</ul></div>
+        <div class="focus-session-actions">
+          <button class="button button-dark" data-finish-focus>Finish workout &amp; log <span aria-hidden="true">→</span></button>
+          <button class="button button-outline" data-start-guided>Use guided step-by-step instead</button>
+        </div>
+        <div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Take breaks as needed.</strong> Stop if you feel unwell or experience sharp pain, dizziness, chest discomfort, or unusual breathlessness.</p></div>
+      </div>`;
+      return;
+    }
+    if (activeWorkout.mode === "quick-log") {
+      renderQuickWorkoutLog(content);
+      return;
+    }
     if (activeWorkout.finished) {
       const doneSets = Object.values(activeWorkout.sets).flat().filter((set) => set.done).length;
       const totalSets = activeWorkout.exercises.reduce((total, exercise) => total + getSetCount(exercise), 0);
@@ -1261,16 +1553,115 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       if (profileReminder) content.querySelector(".workout-side").insertAdjacentHTML("afterbegin", profileReminder);
       return;
     }
+
+    function renderWorkoutReview(reviewContent) {
+      const exerciseRows = activeWorkout.exercises.map((exercise) => {
+        const id = getExerciseTemplateId(exercise);
+        const metric = getExerciseMetrics(exercise);
+        const field = (name, label, max, step = "1") => `<label>${label}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-review-field="${name}" value="${esc(String(metric[name] ?? ""))}"></label>`;
+        return `<article class="card review-exercise" data-review-exercise="${esc(id)}">
+          <label class="review-exercise-toggle"><input type="checkbox" data-review-include checked><span><strong>${esc(exercise.name)}</strong><small>Recommended starting point · adjust or remove for this session</small></span></label>
+          <div class="review-metrics">${field("sets", "Sets", 20)}${field("reps", "Reps", 99)}${field("weight", `Load (${activeWorkout.weightUnit})`, 1500, "0.1")}${field("duration", "Minutes", 1440)}${field("distance", "Distance", 1000, "0.1")}${field("speed", "Speed", 1000, "0.1")}${field("rest", "Rest seconds", 1800)}</div>
+        </article>`;
+      }).join("");
+      reviewContent.innerHTML = `<div class="review-workout-heading">
+        <p class="eyebrow">BEFORE YOU BEGIN</p><h1>Review your full routine.</h1>
+        <p class="welcome-copy">Confirm every planned exercise and adjust the optional starting values. You can leave load, time, distance, speed, and rest blank. No values increase automatically.</p>
+        <p class="routine-guidance">Beginner-first set and rep suggestions use the app's existing exercise guidance; they are not individualized by age, experience, or health. Weight and machine settings are not prescribed; ask a qualified instructor if unsure.</p>
+      </div>
+      <form class="review-workout-form" id="workout-review-form">
+        <label class="review-session-time">Session estimate (minutes)<input type="number" min="5" max="240" step="1" value="${esc(String(activeWorkout.sessionMinutes || 30))}" data-review-session-time></label>
+        <div class="review-exercise-list">${exerciseRows}</div>
+        <div class="review-workout-actions"><button class="button button-dark" type="submit">Confirm &amp; start session <span aria-hidden="true">→</span></button></div>
+      </form>`;
+      const form = reviewContent.querySelector("#workout-review-form");
+      form.addEventListener("change", (event) => {
+        if (event.target.matches("[data-review-include]")) {
+          event.target.closest(".review-exercise").querySelectorAll("[data-review-field]").forEach((input) => { input.disabled = !event.target.checked; });
+        }
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const selected = [...form.querySelectorAll(".review-exercise")].filter((row) => row.querySelector("[data-review-include]").checked);
+        if (!selected.length) {
+          showToast("Choose at least one exercise before starting.");
+          return;
+        }
+        activeWorkout.exercises = selected.map((row) => {
+          const original = activeWorkout.exercises.find((exercise) => getExerciseTemplateId(exercise) === row.dataset.reviewExercise);
+          const values = Object.fromEntries([...row.querySelectorAll("[data-review-field]")].map((input) => [input.dataset.reviewField, input.value === "" ? null : Number(input.value)]));
+          const metric = { ...getExerciseMetrics(original), ...values };
+          return {
+            ...original,
+            setCount: metric.sets ?? getSetCount(original),
+            repLabel: metric.reps === null ? original.repLabel : String(metric.reps),
+            weight: metric.weight,
+            duration: metric.duration,
+            distance: metric.distance,
+            speed: metric.speed,
+            rest: metric.rest
+          };
+        });
+        activeWorkout.sessionMinutes = Number(form.querySelector("[data-review-session-time]").value) || activeWorkout.sessionMinutes;
+        activeWorkout.mode = "focus";
+        renderWorkout();
+      });
+    }
+
+    function renderQuickWorkoutLog(content) {
+      const duration = Math.max(1, Math.round(((activeWorkout.finishedAt || Date.now()) - activeWorkout.startedAt) / 60000));
+      const exerciseRows = activeWorkout.exercises.map((exercise, index) => {
+        const setCount = getSetCount(exercise);
+        const reps = getTargetReps(exercise);
+        const metric = {
+          weight: exercise.weight ?? "",
+          duration: exercise.duration ?? "",
+          distance: exercise.distance ?? "",
+          speed: exercise.speed ?? "",
+          rest: exercise.rest ?? ""
+        };
+        return `<article class="card quick-log-exercise" data-quick-log-index="${index}">
+          <label class="quick-log-complete"><input type="checkbox" data-quick-complete><span><strong>${esc(exercise.name)}</strong><small>Mark this exercise completed</small></span></label>
+          <div class="quick-log-fields">
+            <label>Sets<input type="number" min="1" max="20" step="1" inputmode="numeric" data-quick-field="sets" placeholder="${setCount}" disabled></label>
+            <label>Reps per set<input type="number" min="1" max="99" step="1" inputmode="numeric" data-quick-field="reps" placeholder="${reps}" disabled></label>
+            <label>Load (${esc(activeWorkout.weightUnit)}) · optional<input type="number" min="0" max="1500" step="0.1" inputmode="decimal" data-quick-field="weight" placeholder="${metric.weight}" disabled></label>
+          </div>
+          <details class="quick-log-advanced"><summary>Other metrics · optional</summary><div class="quick-log-fields">
+            <label>Minutes<input type="number" min="0" max="1440" step="1" inputmode="numeric" data-quick-field="duration" placeholder="${metric.duration}" disabled></label>
+            <label>Distance<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="distance" placeholder="${metric.distance}" disabled></label>
+            <label>Speed<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="speed" placeholder="${metric.speed}" disabled></label>
+            <label>Rest seconds<input type="number" min="0" max="1800" step="1" inputmode="numeric" data-quick-field="rest" placeholder="${metric.rest}" disabled></label>
+          </div></details>
+        </article>`;
+      }).join("");
+      content.innerHTML = `<div class="quick-log-heading">
+          <p class="eyebrow">SESSION COMPLETE · ${duration} MIN</p>
+          <h1>Log what you did.<br><em>Keep it simple.</em></h1>
+          <p class="welcome-copy">Check off completed exercises. Add sets, reps, and load if you remember; those details are optional.</p>
+        </div>
+        <form class="quick-log-form" id="quick-workout-log">
+          <div class="quick-log-toolbar"><label>Session minutes<input type="number" min="1" max="1440" step="1" inputmode="numeric" data-quick-session-minutes value="${duration}"></label><button class="text-button" type="button" data-mark-all-done>Mark all completed</button></div>
+          <div class="quick-log-list">${exerciseRows}</div>
+          <div class="quick-log-submit"><button class="button button-dark" type="submit">Save session <span aria-hidden="true">✓</span></button></div>
+        </form>`;
+      content.querySelector("#quick-workout-log").addEventListener("submit", (event) => {
+        event.preventDefault();
+        void persistWorkout();
+      });
+    }
     if (index === 1) {
-      const coreExercises = getCoreExercises(activeWorkout.location, activeWorkout.trainingStyle);
-      const addOnCount = activeWorkout.exercises.length - coreExercises.length;
-      const addOnMessage = addOnCount ? ` ${addOnCount} selected add-on${addOnCount === 1 ? " comes" : "s come"} after the core routine, at 2 sets of 8 each.` : "";
-      const addOnChips = activeWorkout.exercises.slice(coreExercises.length).map((exercise) => `<span>${esc(exercise.name)}</span>`).join("");
+      const coreIds = new Set(getCoreExercises(activeWorkout.location, activeWorkout.trainingStyle).map(getExerciseTemplateId));
+      const coreExercises = activeWorkout.exercises.filter((exercise) => coreIds.has(getExerciseTemplateId(exercise)));
+      const addOns = activeWorkout.exercises.filter((exercise) => !coreIds.has(getExerciseTemplateId(exercise)));
+      const addOnMessage = addOns.length ? ` ${addOns.length} optional add-on${addOns.length === 1 ? " is" : "s are"} included with the settings you reviewed.` : "";
+      const addOnChips = addOns.map((exercise) => `<span>${esc(exercise.name)}</span>`).join("");
       const coreDescription = activeWorkout.trainingStyle === "boxercise"
-        ? `${coreExercises.length} low-impact, non-contact drills · 2 sets each.`
+        ? `${coreExercises.length} low-impact, non-contact drills · beginner set/rep guidance shown before starting.`
         : activeWorkout.trainingStyle === "bodyweight"
-          ? `${coreExercises.length} bodyweight movements · 2 × 8.`
-          : activeWorkout.location === "home" ? `${coreExercises.length} bodyweight movements · 2 × 8.` : `${coreExercises.length} machines · 3 × 10.`;
+          ? `${coreExercises.length} bodyweight movements · beginner set/rep guidance shown before starting.`
+          : activeWorkout.location === "home" ? `${coreExercises.length} home strength movements · settings reviewed before starting.` : `${coreExercises.length} machines · settings reviewed before starting.`;
       const restDescription = activeWorkout.location === "home" ? "Rest 45–90 sec between sets and take 1.5–2 minutes between movements." : "Rest 45–60 sec between most sets, 60–90 sec on leg press, and 1.5–2 minutes between machines.";
       const equipmentPrompt = activeWorkout.trainingStyle === "boxercise"
         ? "<strong>Non-contact only:</strong> clear a non-slip space; use no bag, weights, sparring, jumping or forceful punches."
@@ -1377,33 +1768,67 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
 
   function finishWorkout() {
     if (!activeWorkout) return;
+    if (activeWorkout.mode === "focus") {
+      activeWorkout.mode = "quick-log";
+      activeWorkout.finishedAt = Date.now();
+      activeWorkout.finished = true;
+      stopTimer();
+      renderWorkout();
+      return;
+    }
     activeWorkout.finished = true;
+    activeWorkout.finishedAt = Date.now();
     stopTimer();
     renderWorkout();
   }
 
   async function persistWorkout() {
     if (!activeWorkout) return;
-    const exercises = activeWorkout.exercises.map((exercise) => ({
-      name: exercise.name,
-      controlled: Boolean(activeWorkout.controlled[exercise.name]),
-      sets: (activeWorkout.sets[exercise.name] || Array.from({ length: getSetCount(exercise) }, () => ({ reps: Number(getTargetReps(exercise)), rir: 0, done: false }))).map((set) => ({
-        reps: Number(set.reps) || 0,
-        rir: Number(set.rir) || 0,
-        done: Boolean(set.done)
-      }))
-    }));
+    let exercises;
+    if (activeWorkout.mode === "quick-log") {
+      const form = document.getElementById("quick-workout-log");
+      if (!form || !form.reportValidity()) return;
+      const entries = activeWorkout.exercises.map((_, index) => {
+        const row = form.querySelector(`[data-quick-log-index="${index}"]`);
+        return {
+          completed: row.querySelector("[data-quick-complete]").checked,
+          sets: row.querySelector('[data-quick-field="sets"]').value,
+          reps: row.querySelector('[data-quick-field="reps"]').value,
+          weight: row.querySelector('[data-quick-field="weight"]').value,
+          duration: row.querySelector('[data-quick-field="duration"]').value,
+          distance: row.querySelector('[data-quick-field="distance"]').value,
+          speed: row.querySelector('[data-quick-field="speed"]').value,
+          rest: row.querySelector('[data-quick-field="rest"]').value
+        };
+      });
+      exercises = createQuickWorkoutLog(activeWorkout.exercises, entries);
+    } else {
+      exercises = activeWorkout.exercises.map((exercise) => ({
+        name: exercise.name,
+        completed: (activeWorkout.sets[exercise.name] || []).some((set) => set.done),
+        weight: null,
+        controlled: Boolean(activeWorkout.controlled[exercise.name]),
+        sets: (activeWorkout.sets[exercise.name] || Array.from({ length: getSetCount(exercise) }, () => ({ reps: Number(getTargetReps(exercise)), rir: 0, done: false }))).map((set) => ({
+          reps: Number(set.reps) || 0,
+          rir: Number(set.rir) || 0,
+          done: Boolean(set.done)
+        }))
+      }));
+    }
     const doneSets = exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
     const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
-    const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
-    state.workouts.push({ date: new Date().toISOString(), session: activeWorkout.session, location: activeWorkout.location, trainingStyle: activeWorkout.trainingStyle, minutes, exercises, completedSets: doneSets });
+    const doneExercises = exercises.filter((exercise) => exercise.completed).length;
+    const elapsedMinutes = Math.max(1, Math.round(((activeWorkout.finishedAt || Date.now()) - activeWorkout.startedAt) / 60000));
+    const quickLogMinutes = activeWorkout.mode === "quick-log" ? Number(document.querySelector("[data-quick-session-minutes]")?.value) : null;
+    const minutes = Number.isFinite(quickLogMinutes) && quickLogMinutes > 0 ? Math.min(1440, quickLogMinutes) : elapsedMinutes;
+    state.workouts.push({ date: new Date(activeWorkout.finishedAt || Date.now()).toISOString(), session: activeWorkout.session, location: activeWorkout.location, trainingStyle: activeWorkout.trainingStyle, weightUnit: activeWorkout.weightUnit || state.weightUnit, minutes, exercises, completedSets: doneSets });
     state.workouts = state.workouts.slice(-200);
     activeWorkout = null;
     renderAll();
     showView("dashboard");
     const saved = await saveState(true);
     showToast(saved
-      ? doneSets === totalSets ? "Session saved. You did it — take a moment to feel proud." : "Session saved. Every bit of movement counts."
+      ? doneExercises === exercises.length ? "Session saved. You did it — take a moment to feel proud." : "Session saved. Every bit of movement counts."
       : "This session is not synced yet. Keep this page open and retry from your account menu.");
   }
 
@@ -1539,6 +1964,20 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
   document.addEventListener("click", (event) => {
     const target = event.target.closest("button");
     if (!target) return;
+    if (target.dataset.applyRoutine) {
+      applyRoutineTemplate(routineById(target.dataset.applyRoutine));
+      return;
+    }
+    if (target.dataset.deleteRoutine) {
+      const routine = routineById(target.dataset.deleteRoutine);
+      if (!routine || !window.confirm(`Delete "${routine.name}"? This will not delete workout history.`)) return;
+      state.routineTemplates = state.routineTemplates.filter((item) => item.id !== routine.id);
+      if (state.activeRoutineId === routine.id) state.activeRoutineId = null;
+      saveState();
+      renderAll();
+      showToast(`"${routine.name}" deleted.`);
+      return;
+    }
     if (target.dataset.calendarNav) {
       calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + Number(target.dataset.calendarNav), 1);
       selectedCalendarDate = toDateKey(calendarMonth);
@@ -1611,6 +2050,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       const id = target.dataset.toggleExercise;
       const exists = state.addedExerciseIds.includes(id);
       state.addedExerciseIds = exists ? state.addedExerciseIds.filter((exerciseId) => exerciseId !== id) : [...state.addedExerciseIds, id];
+      state.activeRoutineId = null;
       saveState();
       renderAll();
       showToast(exists ? "Removed from your plan." : "Added to your plan. You can change this anytime.");
@@ -1644,6 +2084,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     if (target.dataset.target) {
       state.target = Number(target.dataset.target) === 4 ? 4 : 3;
+      state.activeRoutineId = null;
       selectedPlanDay = getSchedule()[0];
       saveState();
       renderAll();
@@ -1651,6 +2092,9 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     if (target.dataset.trainingLocation) {
       state.trainingLocation = target.dataset.trainingLocation === "home" ? "home" : "gym";
+      state.excludedExerciseIds = [];
+      state.exerciseMetrics = {};
+      state.activeRoutineId = null;
       libraryFilter = "all";
       selectedPlanDay = getSchedule()[0];
       saveState();
@@ -1660,6 +2104,9 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     if (target.dataset.trainingStyle) {
       state.trainingStyle = ["bodyweight", "boxercise"].includes(target.dataset.trainingStyle) ? target.dataset.trainingStyle : "strength";
+      state.excludedExerciseIds = [];
+      state.exerciseMetrics = {};
+      state.activeRoutineId = null;
       libraryFilter = "all";
       selectedPlanDay = getSchedule()[0];
       saveState();
@@ -1674,6 +2121,24 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     if (target.dataset.startSession) {
       startWorkout(target.dataset.startSession);
+      return;
+    }
+    if (target.hasAttribute("data-start-guided")) {
+      if (!activeWorkout) return;
+      activeWorkout.mode = "guided";
+      activeWorkout.index = 0;
+      renderWorkout();
+      return;
+    }
+    if (target.hasAttribute("data-finish-focus")) {
+      finishWorkout();
+      return;
+    }
+    if (target.hasAttribute("data-mark-all-done")) {
+      document.querySelectorAll("[data-quick-complete]").forEach((checkbox) => {
+        checkbox.checked = true;
+        checkbox.closest(".quick-log-exercise").querySelectorAll(".quick-log-fields input").forEach((input) => { input.disabled = false; });
+      });
       return;
     }
     if (target.dataset.next !== undefined) {
@@ -1708,13 +2173,31 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       return;
     }
     if (target.id === "exit-workout") {
-      const leave = window.confirm("Leave your current workout? Your checked sets won't be saved until you finish.");
+      const message = activeWorkout?.mode === "review"
+        ? "Leave this workout review? You will need to start again before your session."
+        : activeWorkout?.mode === "focus"
+        ? "Leave this unfinished session? It will not be saved."
+        : activeWorkout?.mode === "quick-log"
+          ? "Discard this session log? It will not be saved."
+          : "Leave your current workout? Your checked sets won't be saved until you finish.";
+      const leave = window.confirm(message);
       if (leave) {
         activeWorkout = null;
         stopTimer();
         showView("dashboard");
       }
     }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, button, a, [role='button']"))) return;
+    const search = document.getElementById("library-search");
+    if (!search || document.getElementById("app-shell").hidden) return;
+    event.preventDefault();
+    showView("library");
+    if (document.getElementById("library-view").classList.contains("active")) search.focus();
   });
 
   document.addEventListener("input", (event) => {
@@ -1730,6 +2213,10 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     handleSetChange(event);
   });
   document.addEventListener("change", (event) => {
+    if (event.target.matches("[data-quick-complete]")) {
+      event.target.closest(".quick-log-exercise").querySelectorAll(".quick-log-fields input").forEach((input) => { input.disabled = !event.target.checked; });
+      return;
+    }
     if (event.target.id === "video-level-filter") {
       videoExperienceLevel = ["beginner", "intermediate", "experienced"].includes(event.target.value)
         ? event.target.value
@@ -1737,7 +2224,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       renderLibrary();
       return;
     }
-    if (event.target.id === "feedback-status-filter") {
+    if (event.target.id === "feedback-status-filter" || event.target.id === "feedback-category-filter") {
       void loadFeedback(true);
       return;
     }
@@ -1754,6 +2241,7 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     }
     if (event.target.matches("[data-picker-exercise]")) {
       const id = event.target.dataset.pickerExercise;
+      state.activeRoutineId = null;
       state.addedExerciseIds = event.target.checked
         ? [...new Set([...state.addedExerciseIds, id])]
         : state.addedExerciseIds.filter((exerciseId) => exerciseId !== id);
@@ -1775,6 +2263,19 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
       return;
     }
     handleSetChange(event);
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.id === "create-routine-form") {
+      event.preventDefault();
+      saveCurrentAsRoutine(form.elements.name.value);
+      return;
+    }
+    if (form.matches("[data-edit-routine]")) {
+      event.preventDefault();
+      updateRoutineFromForm(form);
+    }
   });
 
   document.getElementById("settings-form").addEventListener("submit", (event) => {
@@ -1827,6 +2328,16 @@ import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
+  window.addEventListener("offline", () => {
+    showConnectionNotice("Your device is offline. Sign-in and progress sync may be unavailable; avoid refreshing or signing out until changes are saved.");
+  });
+  window.addEventListener("online", () => {
+    void handleConnectionRestored();
+  });
+
   setAuthenticated(false);
+  if (window.navigator.onLine === false) {
+    showConnectionNotice("Your device is offline. Sign-in and progress sync may be unavailable.");
+  }
   void initializeAuthentication();
 })();
