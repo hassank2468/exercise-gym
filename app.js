@@ -112,6 +112,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   let selectedPlanDay = (state.target === 4 ? SCHEDULE_4 : SCHEDULE_3)[0];
   let activeWorkout = null;
   let libraryFilter = "all";
+  let libraryMuscleFilter = "all";
   let librarySearch = "";
   let videoExperienceLevel = "beginner";
   let timerInterval = null;
@@ -1027,6 +1028,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     let visible = 0;
     cards.forEach((card) => {
       const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
+        (libraryMuscleFilter === "all" || card.dataset.musclegroup === libraryMuscleFilter) &&
         card.dataset.search.includes(searchTerm);
       card.hidden = !matches;
       if (matches) visible += 1;
@@ -1050,6 +1052,20 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       button.setAttribute("aria-pressed", String(selected));
       button.hidden = button.dataset.libraryFilter !== "all" && !availableCategories.has(button.dataset.libraryFilter);
     });
+    const availableMuscles = [...new Set(availableExercises.map((exercise) => exercise.muscleGroup).filter(Boolean))]
+      .sort((a, b) => a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase()));
+    const muscleContainer = document.querySelector('[aria-label="Filter exercises by muscle group"]');
+    if (muscleContainer) {
+      muscleContainer.innerHTML = ['all', ...availableMuscles].map((group) => {
+        const label = group === "all" ? "All muscle groups" : group;
+        return `<button data-library-muscle="${esc(group)}" aria-pressed="${libraryMuscleFilter === group}">${esc(label)}</button>`;
+      }).join("");
+      muscleContainer.querySelectorAll("button").forEach((button) => {
+        const selected = button.dataset.libraryMuscle === libraryMuscleFilter;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
     const selected = new Set(state.addedExerciseIds);
     const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
     const activeCount = availableToAdd.size ? [...availableToAdd].filter((id) => selected.has(id)).length : 0;
@@ -1076,9 +1092,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         : availableToAdd.has(exercise.id)
           ? `<button class="button ${isAdded ? "button-added" : "button-dark"} library-add-button" data-toggle-exercise="${esc(exercise.id)}" aria-pressed="${isAdded}">${isAdded ? "Added to my plan" : "Add to my plan"} <span aria-hidden="true">${isAdded ? "✓" : "+"}</span></button>`
           : `<button class="button button-outline library-add-button" data-library-plan="${switchPlan.value}">${switchPlan.label} <span aria-hidden="true">→</span></button>`;
-      const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
-      return `<article class="card library-card" data-category="${esc(exercise.category)}" data-search="${esc(searchText)}">
-        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
+      const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.muscleGroup || ""} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
+      return `<article class="card library-card" data-category="${esc(exercise.category)}" data-musclegroup="${esc(exercise.muscleGroup || "")}" data-search="${esc(searchText)}">
+        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${exercise.isCore ? '<span class="core-badge">Core machine</span>' : ""}${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
         <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
         ${renderJointComfortCue()}
         <p class="library-equipment">${esc(exercise.machine)}</p>
@@ -1292,6 +1308,29 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     renderPlanDetail(selectedPlanDay);
   }
 
+  function metricFieldsFor(exercise) {
+    const category = exercise.category || "";
+    if (category === "Machines" || category === "Free weights") return ["sets", "reps", "weight", "rest"];
+    if (category === "Bodyweight" || category === "Boxercise") return ["sets", "reps", "rest"];
+    return ["sets", "reps", "weight", "duration", "distance", "speed", "rest"];
+  }
+  function metricLabel(name, weightUnit) {
+    const labels = {
+      sets: "Sets",
+      reps: "Reps",
+      weight: `Load (${esc(weightUnit)})`,
+      duration: "Minutes",
+      distance: "Distance",
+      speed: "Speed",
+      rest: "Rest seconds"
+    };
+    return labels[name] || name;
+  }
+  function metricField(name, value, weightUnit, dataAttr, max, step = "1", labelOverride, placeholder) {
+    const label = labelOverride ?? metricLabel(name, weightUnit);
+    const placeholderAttr = placeholder !== undefined && placeholder !== "" ? ` placeholder="${esc(String(placeholder))}"` : "";
+    return `<label>${esc(label)}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-${dataAttr}="${esc(name)}" value="${esc(String(value ?? ""))}"${placeholderAttr}></label>`;
+  }
   function renderRoutineTemplates() {
     const container = document.getElementById("routine-templates");
     const routineCards = state.routineTemplates.map((routine) => {
@@ -1301,10 +1340,21 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         const metric = routine.exerciseMetrics[exercise.templateId] || {
           sets: getSetCount(exercise), reps: getTargetReps(exercise), weight: "", duration: "", distance: "", speed: "", rest: ""
         };
-        const field = (name, label, max, step = "1") => `<label>${label}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-routine-metric="${name}" value="${metric[name] ?? ""}" aria-label="${esc(exercise.name)} ${label.toLowerCase()}"></label>`;
+        const metricRows = metricFieldsFor(exercise).map((name) => {
+          const config = {
+            sets: { label: "Sets", max: 20 },
+            reps: { label: "Reps", max: 99 },
+            weight: { label: `Load (${routine.weightUnit})`, max: 1500, step: "0.1" },
+            duration: { label: "Minutes", max: 1440 },
+            distance: { label: "Distance", max: 1000, step: "0.1" },
+            speed: { label: "Speed", max: 1000, step: "0.1" },
+            rest: { label: "Rest seconds", max: 1800 }
+          }[name];
+          return metricField(name, metric[name], routine.weightUnit, "routine-metric", config.max, config.step);
+        }).join("");
         return `<div class="routine-exercise-row" data-routine-exercise="${esc(exercise.templateId)}">
           <label class="routine-exercise-name"><input type="checkbox" data-routine-include ${selected.has(exercise.templateId) ? "checked" : ""}><span><strong>${esc(exercise.name)}</strong><small>${esc(exercise.category || exercise.machine || "Exercise")}</small></span></label>
-          <div class="routine-metrics">${field("sets", "Sets", 20)}${field("reps", "Reps", 99)}${field("weight", `Load (${routine.weightUnit})`, 1500, "0.1")}${field("duration", "Minutes", 1440)}${field("distance", "Distance", 1000, "0.1")}${field("speed", "Speed", 1000, "0.1")}${field("rest", "Rest seconds", 1800)}</div>
+          <div class="routine-metrics">${metricRows}</div>
         </div>`;
       }).join("");
       return `<article class="routine-template card">
@@ -1655,10 +1705,21 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const exerciseRows = activeWorkout.exercises.map((exercise) => {
         const id = getExerciseTemplateId(exercise);
         const metric = getExerciseMetrics(exercise);
-        const field = (name, label, max, step = "1") => `<label>${label}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-review-field="${name}" value="${esc(String(metric[name] ?? ""))}"></label>`;
+        const reviewRows = metricFieldsFor(exercise).map((name) => {
+          const config = {
+            sets: { label: "Sets", max: 20 },
+            reps: { label: "Reps", max: 99 },
+            weight: { label: `Load (${activeWorkout.weightUnit})`, max: 1500, step: "0.1" },
+            duration: { label: "Minutes", max: 1440 },
+            distance: { label: "Distance", max: 1000, step: "0.1" },
+            speed: { label: "Speed", max: 1000, step: "0.1" },
+            rest: { label: "Rest seconds", max: 1800 }
+          }[name];
+          return metricField(name, metric[name], activeWorkout.weightUnit, "review-field", config.max, config.step);
+        }).join("");
         return `<article class="card review-exercise" data-review-exercise="${esc(id)}">
           <label class="review-exercise-toggle"><input type="checkbox" data-review-include checked><span><strong>${esc(exercise.name)}</strong><small>Recommended starting point · adjust or remove for this session</small></span></label>
-          <div class="review-metrics">${field("sets", "Sets", 20)}${field("reps", "Reps", 99)}${field("weight", `Load (${activeWorkout.weightUnit})`, 1500, "0.1")}${field("duration", "Minutes", 1440)}${field("distance", "Distance", 1000, "0.1")}${field("speed", "Speed", 1000, "0.1")}${field("rest", "Rest seconds", 1800)}</div>
+          <div class="review-metrics">${reviewRows}</div>
         </article>`;
       }).join("");
       const profileReminder = renderProfileSafetyReminder();
@@ -1713,26 +1774,31 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const exerciseRows = activeWorkout.exercises.map((exercise, index) => {
         const setCount = getSetCount(exercise);
         const reps = getTargetReps(exercise);
-        const metric = {
-          weight: exercise.weight ?? "",
-          duration: exercise.duration ?? "",
-          distance: exercise.distance ?? "",
-          speed: exercise.speed ?? "",
-          rest: exercise.rest ?? ""
+        const metric = getExerciseMetrics(exercise);
+        const placeholders = {
+          sets: String(setCount),
+          reps: String(reps),
+          weight: metric.weight,
+          duration: metric.duration,
+          distance: metric.distance,
+          speed: metric.speed,
+          rest: metric.rest
         };
+        const quickRows = metricFieldsFor(exercise).map((name) => {
+          const config = {
+            sets: { label: "Sets", max: 20, placeholder: placeholders.sets },
+            reps: { label: "Reps per set", max: 99, placeholder: placeholders.reps },
+            weight: { label: `Load (${activeWorkout.weightUnit}) · optional`, max: 1500, step: "0.1", placeholder: placeholders.weight },
+            duration: { label: "Minutes", max: 1440, placeholder: placeholders.duration },
+            distance: { label: "Distance", max: 1000, step: "0.1", placeholder: placeholders.distance },
+            speed: { label: "Speed", max: 1000, step: "0.1", placeholder: placeholders.speed },
+            rest: { label: "Rest seconds", max: 1800, placeholder: placeholders.rest }
+          }[name];
+          return metricField(name, metric[name], activeWorkout.weightUnit, "quick-field", config.max, config.step, config.label, config.placeholder);
+        }).join("");
         return `<article class="card quick-log-exercise" data-quick-log-index="${index}">
           <label class="quick-log-complete"><input type="checkbox" data-quick-complete><span><strong>${esc(exercise.name)}</strong><small>Mark this exercise completed</small></span></label>
-          <div class="quick-log-fields">
-            <label>Sets<input type="number" min="1" max="20" step="1" inputmode="numeric" data-quick-field="sets" placeholder="${setCount}"></label>
-            <label>Reps per set<input type="number" min="1" max="99" step="1" inputmode="numeric" data-quick-field="reps" placeholder="${reps}"></label>
-            <label>Load (${esc(activeWorkout.weightUnit)}) · optional<input type="number" min="0" max="1500" step="0.1" inputmode="decimal" data-quick-field="weight" placeholder="${metric.weight}"></label>
-          </div>
-          <details class="quick-log-advanced"><summary>Other metrics · optional</summary><div class="quick-log-fields">
-            <label>Minutes<input type="number" min="0" max="1440" step="1" inputmode="numeric" data-quick-field="duration" placeholder="${metric.duration}"></label>
-            <label>Distance<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="distance" placeholder="${metric.distance}"></label>
-            <label>Speed<input type="number" min="0" max="1000" step="0.1" inputmode="decimal" data-quick-field="speed" placeholder="${metric.speed}"></label>
-            <label>Rest seconds<input type="number" min="0" max="1800" step="1" inputmode="numeric" data-quick-field="rest" placeholder="${metric.rest}"></label>
-          </div></details>
+          <div class="quick-log-fields">${quickRows}</div>
         </article>`;
       }).join("");
       content.innerHTML = `<div class="quick-log-heading">
@@ -1895,13 +1961,13 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         const row = form.querySelector(`[data-quick-log-index="${index}"]`);
         return {
           completed: row.querySelector("[data-quick-complete]").checked,
-          sets: row.querySelector('[data-quick-field="sets"]').value,
-          reps: row.querySelector('[data-quick-field="reps"]').value,
-          weight: row.querySelector('[data-quick-field="weight"]').value,
-          duration: row.querySelector('[data-quick-field="duration"]').value,
-          distance: row.querySelector('[data-quick-field="distance"]').value,
-          speed: row.querySelector('[data-quick-field="speed"]').value,
-          rest: row.querySelector('[data-quick-field="rest"]').value
+          sets: row.querySelector('[data-quick-field="sets"]')?.value ?? "",
+          reps: row.querySelector('[data-quick-field="reps"]')?.value ?? "",
+          weight: row.querySelector('[data-quick-field="weight"]')?.value ?? "",
+          duration: row.querySelector('[data-quick-field="duration"]')?.value ?? "",
+          distance: row.querySelector('[data-quick-field="distance"]')?.value ?? "",
+          speed: row.querySelector('[data-quick-field="speed"]')?.value ?? "",
+          rest: row.querySelector('[data-quick-field="rest"]')?.value ?? ""
         };
       });
       exercises = createQuickWorkoutLog(activeWorkout.exercises, entries);
@@ -2260,6 +2326,16 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       applyLibrarySearch();
       document.querySelectorAll("[data-library-filter]").forEach((button) => {
         const selected = button.dataset.libraryFilter === libraryFilter;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      return;
+    }
+    if (target.dataset.libraryMuscle !== undefined) {
+      libraryMuscleFilter = target.dataset.libraryMuscle;
+      applyLibrarySearch();
+      document.querySelectorAll("[data-library-muscle]").forEach((button) => {
+        const selected = button.dataset.libraryMuscle === libraryMuscleFilter;
         button.classList.toggle("selected", selected);
         button.setAttribute("aria-pressed", String(selected));
       });
