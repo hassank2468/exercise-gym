@@ -17,8 +17,8 @@ import { escapeHtml as esc } from "../lib/html.js";
 
 /* ============================ pure math ============================ */
 
-export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-export const lerp = (a, b, u) => a + (b - a) * u;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const lerp = (a, b, u) => a + (b - a) * u;
 export const smooth = (u) => u * u * (3 - 2 * u);
 export const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
 
@@ -131,14 +131,6 @@ const BENCH_BACK = `<path class="rig-machine" d="M112 150v-42"/>
 const SEAT_LOW = `<path class="rig-machine" d="M128 148h56"/>
   <path class="rig-machine-light" d="M134 148v15M178 148v15"/>`;
 
-const dbGlyph = `<g class="rig-db" data-rig="DB">
-  <line class="rig-db-bar" x1="-6" y1="0" x2="6" y2="0"/>
-  <circle class="rig-db-end" cx="-8" cy="0" r="3.6"/>
-  <circle class="rig-db-end" cx="8" cy="0" r="3.6"/></g>`;
-
-const kbGlyph = `<g class="rig-db" data-rig="DB">
-  <circle class="rig-db-end" cx="0" cy="3" r="6"/>
-  <path class="rig-db-bar" d="M-4 -1a4.6 4.6 0 0 1 8 0"/></g>`;
 
 
 /* ============================ scene table ============================ */
@@ -659,7 +651,7 @@ export function poseAt(kind, t, cycle = 0) {
 
 /* ============================ cardio & mobility ============================ */
 
-export const CARDIO_KINDS = ["treadmill", "elliptical", "home-walk"];
+const CARDIO_KINDS = ["treadmill", "elliptical", "home-walk"];
 
 function cardioPose(kind, t) {
   const phase = t * Math.PI * 2;
