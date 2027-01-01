@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LIBRARY_CATALOG } from "../src/data/app-data.js";
+import { EXERCISES, LIBRARY_CATALOG } from "../src/data/app-data.js";
 import {
   demoForTarget,
   dist,
@@ -116,6 +116,28 @@ test("foot-machine scenes (leg curl, leg extension, hip abductor) ride the solve
         assert.ok(Number.isFinite(machine.footpad[0]) && Number.isFinite(machine.footpad[1]));
       }
     }
+  }
+});
+
+test("muscle-target demos highlight the working muscles and label the target", () => {
+  for (const exercise of [...EXERCISES, ...LIBRARY_CATALOG]) {
+    const markup = renderExerciseDemo(exercise.demo, exercise.muscleGroup);
+    assert.match(markup, /demo-svg-targeted/, `${exercise.name} demo should be targeted`);
+    assert.match(markup, /rig-muscle-target/, `${exercise.name} demo should highlight ${exercise.muscleGroup}`);
+    assert.match(markup, /class="demo-muscle-chip"/, `${exercise.name} demo should show the WORKING chip`);
+    assert.match(markup, /working muscle/i, `${exercise.name} aria-label should explain the highlight`);
+    assert.doesNotMatch(markup, /\b(?:NaN|undefined|null)\b/, `${exercise.name} targeted demo has invalid values`);
+  }
+});
+
+test("unknown or missing muscle groups render the classic untargeted demo", () => {
+  const plain = renderExerciseDemo("curl");
+  const unknown = renderExerciseDemo("curl", "not-a-muscle");
+  for (const markup of [plain, unknown]) {
+    assert.doesNotMatch(markup, /demo-svg-targeted/);
+    assert.doesNotMatch(markup, /rig-muscle-target/);
+    assert.doesNotMatch(markup, /demo-muscle-chip/);
+    assert.match(markup, /class="rig-person"/);
   }
 });
 

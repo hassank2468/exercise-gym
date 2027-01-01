@@ -12,6 +12,25 @@ import {
   EXERCISES
 } from "../src/data/app-data.js";
 
+// QA — functional: grip/technique variations describe alternative muscle targets safely
+test("every grip/technique variation carries valid option text and known muscle targets", () => {
+  const htmlChars = /[<>"]/;
+  const allExercises = [...EXERCISES, ...LIBRARY_CATALOG];
+  for (const exercise of allExercises) {
+    for (const variation of exercise.variations || []) {
+      const label = `${exercise.name} · ${variation.option}`;
+      assert.ok(variation.option && variation.option.trim(), `${label} needs option text`);
+      assert.ok(Array.isArray(variation.targets) && variation.targets.length > 0, `${label} needs at least one muscle target`);
+      for (const target of variation.targets) {
+        assert.ok(MUSCLE_GROUP_LABELS[target], `${label} targets unknown muscle "${target}"`);
+      }
+      if (variation.note) {
+        assert.ok(!htmlChars.test(variation.note), `${label} note contains raw HTML character`);
+      }
+    }
+  }
+});
+
 test("keeps the app version derived from the newest valid UTC release", () => {
   assert.equal(APP_VERSION, RELEASE_HISTORY[0].version);
   assert.match(APP_VERSION, /^\d+\.\d+$/);

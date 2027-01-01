@@ -7,6 +7,7 @@ import { renderCardioDemo, renderMobilityDemo, renderExerciseDemo, initDemoEngin
 import { createFeedbackRepository } from "./src/services/feedback-repository.js";
 import { ANY_AREA_ID, FEEDBACK_SECTIONS, GENERAL_ELEMENT_LABEL, formatFeedbackLocation } from "./src/data/feedback-sections.js";
 import { createProgressRepository } from "./src/services/progress-repository.js";
+import { createAdminRepository } from "./src/services/admin-repository.js";
 import { applyTheme, getThemePreference, resolveTheme, saveThemePreference, THEME_OPTIONS } from "./src/lib/theme.js";
 import { isAnonymousSession } from "./src/lib/auth-session.js";
 import { renderCaptchaWidget } from "./src/ui/captcha-widget.js";
@@ -25,10 +26,16 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     ALL_LIBRARY_EXERCISES, LIBRARY_CATALOG, CARDIO, JOINT_SAFETY_COPY,
     SCHEDULE_3, SCHEDULE_4, FEEDBACK_PAGE_SIZE, FEEDBACK_STATUSES,
     FEEDBACK_CATEGORIES,
-    MUSCLE_GROUPS, MAIN_MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, muscleGroupBelongsTo,
+    MUSCLE_GROUPS, MAIN_MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, muscleGroupBelongsTo, muscleGroupLabel,
   } = appData;
   let feedbackRepository = null;
   let progressRepository = null;
+  let adminRepository = null;
+  let adminControlsLoaded = false;
+  let adminControlsError = "";
+  const featureFlags = new Map();
+  const featureOverrides = new Map();
+  let curatedLinks = [];
   let feedbackTotal = 0;
   const systemThemeQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   let themePreference = "device";
@@ -116,6 +123,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   let libraryMuscleFilter = "all";
   let librarySearch = "";
   let pickerSearch = "";
+  let pickerMuscleFilter = "all";
   let videoExperienceLevel = "beginner";
   let timerInterval = null;
   let timerRemaining = 60;
@@ -360,6 +368,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       feedbackError = "";
       activeWorkout = null;
       state = createDefaultState();
+      featureFlags.clear();
+      featureOverrides.clear();
+      curatedLinks = [];
+      adminControlsLoaded = false;
+      adminControlsError = "";
+      applyFeatureGating();
       stopTimer();
       renderAll();
       setAuthStatus("Sign in to open your private workout space.", false);
@@ -378,6 +392,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     feedbackError = "";
     activeWorkout = null;
     state = createDefaultState();
+    featureFlags.clear();
+    featureOverrides.clear();
+    curatedLinks = [];
+    adminControlsLoaded = false;
+    adminControlsError = "";
+    applyFeatureGating();
     setAuthStatus("Loading your private progress…", false);
     let result;
     try {
@@ -406,6 +426,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       ? "Guest account · sign out or clear browser data and this account cannot be recovered."
       : "Progress syncs to your private account.", false);
     if (document.getElementById("feedback-view").classList.contains("active")) void loadFeedback(true);
+    void loadAdminControls();
   }
 
   async function initializeAuthentication() {
@@ -413,6 +434,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (supabase) {
       feedbackRepository = createFeedbackRepository(supabase);
       progressRepository = createProgressRepository(supabase);
+      adminRepository = createAdminRepository(supabase);
     }
     const providerButtons = [...document.querySelectorAll("[data-auth-provider]")];
     const emailButton = document.getElementById("email-signin");
@@ -645,6 +667,177 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
 
   function isFeedbackAdmin() {
     return Boolean(currentUser && currentUser.app_metadata && currentUser.app_metadata.feedback_admin === true);
+  }
+
+  /* Feature controls: administrators switch features on or off for everyone,
+     or for individual pilot members. Flags default to enabled so the app is
+     never reduced while the controls database is unavailable. */
+  const ADMIN_FEATURE_DEFAULTS = [
+    { key: "exercise-library", label: "Exercise library", description: "Library page with demos, filters and muscle guidance" },
+    { key: "feedback-board", label: "Feedback board", description: "Community feedback board" },
+    { key: "bodyweight-style", label: "Bodyweight style", description: "Bodyweight training style option" },
+    { key: "boxercise-style", label: "Boxercise style", description: "Boxercise training style option" },
+    { key: "youtube-demos", label: "YouTube demos", description: "Demonstration search links on exercise cards" },
+  ];
+  const STYLE_FEATURE_FLAGS = { bodyweight: "bodyweight-style", boxercise: "boxercise-style" };
+
+  function featureOverrideId(userId, key) {
+    return `${key}|${userId || ""}`;
+  }
+
+  function featureEnabled(key) {
+    const override = currentUser ? featureOverrides.get(featureOverrideId(currentUser.id, key)) : undefined;
+    if (typeof override === "boolean") return override;
+    return featureFlags.has(key) ? featureFlags.get(key) : true;
+  }
+
+  function curatedLinkFor(exercise) {
+    return curatedLinks.find((link) => link.section === `exercise:${exercise.id}`) || null;
+  }
+
+  async function loadAdminControls(force = false) {
+    if (!adminRepository || (adminControlsLoaded && !force)) return;
+    adminControlsError = "";
+    try {
+      const [flags, overrides, links] = await Promise.all([
+        adminRepository.listFeatureFlags(),
+        adminRepository.listFeatureOverrides(),
+        adminRepository.listCuratedLinks(),
+      ]);
+      if (flags.error) throw flags.error;
+      featureFlags.clear();
+      for (const row of flags.data || []) featureFlags.set(row.feature_key, Boolean(row.enabled));
+      featureOverrides.clear();
+      for (const row of overrides.data || []) featureOverrides.set(featureOverrideId(row.user_id, row.feature_key), Boolean(row.enabled));
+      curatedLinks = links.error ? [] : (links.data || []);
+      adminControlsLoaded = true;
+    } catch (error) {
+      adminControlsLoaded = false;
+      adminControlsError = error && error.message ? error.message : "The feature controls are unavailable.";
+      featureFlags.clear();
+      featureOverrides.clear();
+      curatedLinks = [];
+    }
+    const styleFlag = STYLE_FEATURE_FLAGS[state.trainingStyle];
+    if (styleFlag && !featureEnabled(styleFlag)) {
+      state.trainingStyle = "strength";
+      saveState();
+    }
+    applyFeatureGating();
+    renderAdmin();
+    renderAll();
+  }
+
+  function applyFeatureGating() {
+    const libraryVisible = featureEnabled("exercise-library");
+    const feedbackVisible = featureEnabled("feedback-board");
+    document.querySelectorAll('[data-view="library"]').forEach((button) => { button.hidden = !libraryVisible; });
+    document.querySelectorAll('[data-view="feedback"]').forEach((button) => { button.hidden = !feedbackVisible; });
+    const adminButton = document.getElementById("admin-nav-link");
+    if (adminButton) adminButton.hidden = !isFeedbackAdmin();
+    for (const button of document.querySelectorAll("[data-training-style]")) {
+      const flag = STYLE_FEATURE_FLAGS[button.dataset.trainingStyle];
+      if (flag) button.hidden = !featureEnabled(flag);
+    }
+    const activeView = document.querySelector(".view.active");
+    if (activeView && activeView.id === "library-view" && !libraryVisible) showView("dashboard");
+    else if (activeView && activeView.id === "feedback-view" && !feedbackVisible) showView("dashboard");
+  }
+
+  async function runAdminAction(action) {
+    if (!adminRepository || !isFeedbackAdmin()) return;
+    try {
+      const result = await action();
+      if (result && result.error) throw result.error;
+      await loadAdminControls(true);
+      showToast("Administrator settings saved.");
+    } catch (error) {
+      showToast(error && error.message ? error.message : "That change could not be saved.");
+    }
+  }
+
+  function adminFeatureState() {
+    const known = new Set(ADMIN_FEATURE_DEFAULTS.map((entry) => entry.key));
+    const rows = ADMIN_FEATURE_DEFAULTS.map((entry) => ({
+      ...entry,
+      enabled: featureFlags.has(entry.key) ? featureFlags.get(entry.key) : true,
+    }));
+    for (const [key, enabled] of featureFlags) {
+      if (!known.has(key)) rows.push({ key, label: key, description: "", enabled });
+    }
+    return rows;
+  }
+
+  function renderAdmin() {
+    const content = document.getElementById("admin-content");
+    const connection = document.getElementById("admin-connection");
+    if (!content) return;
+    if (!isFeedbackAdmin()) {
+      if (connection) connection.textContent = "";
+      content.innerHTML = `<article class="card admin-section"><h2>Administrators only</h2><p>These tools appear for administrator accounts. Nothing on this page changes for members.</p></article>`;
+      return;
+    }
+    if (connection) {
+      connection.classList.toggle("admin-connection-error", Boolean(adminControlsError));
+      connection.textContent = adminControlsError
+        ? `Feature controls are not connected yet (${adminControlsError}). Everything stays enabled meanwhile — apply the admin_feature_controls migration, then refresh.`
+        : adminControlsLoaded ? "Connected to the feature controls database." : "Checking feature controls…";
+    }
+    const flagRows = adminFeatureState().map((entry) => `
+      <div class="admin-flag-row">
+        <div><strong>${esc(entry.label)}</strong><br><small>${esc(entry.description || entry.key)}</small></div>
+        <button class="button ${entry.enabled ? "button-dark" : "button-outline"}" type="button" data-admin-flag-toggle="${esc(entry.key)}" aria-pressed="${entry.enabled}">${entry.enabled ? "Enabled" : "Disabled"}</button>
+      </div>`).join("");
+    const overrideRows = [...featureOverrides.entries()].map(([id, enabled]) => {
+      const separator = id.lastIndexOf("|");
+      const key = id.slice(0, separator);
+      const userId = id.slice(separator + 1);
+      return `<div class="admin-flag-row"><div><strong>${esc(key)}</strong><br><small>Pilot member ${esc(userId.slice(0, 8))}…</small></div><div class="admin-row-actions"><span class="admin-pill">${enabled ? "On" : "Off"}</span><button class="text-button" type="button" data-admin-override-delete="${esc(id)}">Remove</button></div></div>`;
+    }).join("");
+    const linkRows = curatedLinks.map((link) => `
+      <div class="admin-flag-row">
+        <div><strong>${esc(link.label || link.url)}</strong><br><small>${esc(link.section)} · <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">open link ↗</a></small></div>
+        <button class="text-button" type="button" data-admin-link-delete="${esc(link.id)}">Remove</button>
+      </div>`).join("");
+    const versionRows = RELEASE_HISTORY.map((release) => `
+      <div class="admin-flag-row">
+        <div><strong>v${esc(release.version)}</strong> · ${esc(release.title)}<br><small><time datetime="${esc(release.recordedAt)}">${esc(formatTimestamp(release.recordedAt))}</time></small></div>
+        <span class="admin-pill">Released</span>
+      </div>`).join("");
+    content.innerHTML = `
+      <article class="card admin-section">
+        <div class="card-heading"><div><p class="eyebrow">FEATURE FLAGS</p><h2>What every member sees</h2></div></div>
+        <p class="admin-help">Switch a feature off for everyone, or use a pilot override below to test it with selected members first. Turning a feature off never deletes member data.</p>
+        <div class="admin-rows">${flagRows || "<p>No flags found.</p>"}</div>
+      </article>
+      <article class="card admin-section">
+        <div class="card-heading"><div><p class="eyebrow">PILOT OVERRIDES</p><h2>Limited releases</h2></div></div>
+        <p class="admin-help">Give one signed-up member a different setting for a single feature. Enter the member's account ID (UUID from Supabase Auth users).</p>
+        <div class="admin-form">
+          <label>Feature<select id="admin-override-feature">${adminFeatureState().map((entry) => `<option value="${esc(entry.key)}">${esc(entry.label)}</option>`).join("")}</select></label>
+          <label>Member account ID<input id="admin-override-user" type="text" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
+          <label>Setting<select id="admin-override-enabled"><option value="true">Enabled for this member</option><option value="false">Disabled for this member</option></select></label>
+          <button class="button button-dark" type="button" id="admin-override-save">Save pilot override</button>
+        </div>
+        <div class="admin-rows">${overrideRows || "<p>No pilot overrides yet.</p>"}</div>
+      </article>
+      <article class="card admin-section">
+        <div class="card-heading"><div><p class="eyebrow">CURATED LINKS</p><h2>Curated demonstrations</h2></div></div>
+        <p class="admin-help">Replace the generic YouTube search on an exercise card with a link you have checked. Use the section <code>exercise:&lt;id&gt;</code>, for example <code>exercise:lat-pulldown</code>, to target one exercise.</p>
+        <div class="admin-form">
+          <label>Section<input id="admin-link-section" type="text" placeholder="exercise:lat-pulldown" autocomplete="off"></label>
+          <label>YouTube URL<input id="admin-link-url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
+          <label>Label<input id="admin-link-label" type="text" maxlength="120" placeholder="Instructor demo — lat pulldown" autocomplete="off"></label>
+          <label>Sort order<input id="admin-link-sort" type="number" min="0" max="999" value="0"></label>
+          <button class="button button-dark" type="button" id="admin-link-save">Add link</button>
+        </div>
+        <div class="admin-rows">${linkRows || "<p>No curated links yet.</p>"}</div>
+      </article>
+      <article class="card admin-section">
+        <div class="card-heading"><div><p class="eyebrow">VERSIONS &amp; ROLLBACK</p><h2>Re-instate a previous release</h2></div></div>
+        <p class="admin-help">Rollback is a deployment action, so it runs through GitHub Actions instead of the browser: open the <strong>Roll back Pages deploy</strong> workflow, choose the release tag, branch or commit SHA to re-instate (for example <code>v1.29</code>), and run it. The redeployed version is live in about two minutes with no downtime. Tag each future release as it ships so rollback targets stay one click away.</p>
+        <div class="admin-rows">${versionRows}</div>
+      </article>`;
   }
 
   function renderReleaseNotes() {
@@ -1008,11 +1201,48 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     showToast(`"${routine.name}" is ready to use.`);
   }
 
-  function renderVideoSearchLink(exerciseName) {
+  /* Every muscle an exercise can train: its primary group plus the targets of
+     each documented grip/technique variation. */
+  function exerciseMuscleTargets(exercise) {
+    const variationTargets = (exercise.variations || []).flatMap((variation) => variation.targets || []);
+    return [...new Set([exercise.muscleGroup, ...variationTargets].filter(Boolean))];
+  }
+
+  function exerciseMuscleLabels(exercise) {
+    return [...new Set(exerciseMuscleTargets(exercise).map(muscleGroupLabel))];
+  }
+
+  function exerciseMatchesMuscleFilter(exercise, filter) {
+    if (!filter || filter === "all") return true;
+    return exerciseMuscleTargets(exercise).some((target) => muscleGroupBelongsTo(target, filter));
+  }
+
+  function renderVideoSearchLink(exercise) {
+    if (!featureEnabled("youtube-demos")) return "";
+    const curated = curatedLinkFor(exercise);
+    if (curated) {
+      const label = curated.label ? curated.label : `Watch a demonstration of ${exercise.name}`;
+      return `<a class="video-search-link curated-video-link" href="${esc(curated.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)} — curated by the Exercise App team">▶ ${esc(label)} <span aria-hidden="true">↗</span></a>`;
+    }
     const searchLevel = videoExperienceLevel === "experienced" ? "advanced" : videoExperienceLevel;
     const levelLabel = videoExperienceLevel.charAt(0).toUpperCase() + videoExperienceLevel.slice(1);
-    const query = encodeURIComponent(`${exerciseName} exercise demonstration ${searchLevel} proper form`);
-    return `<a class="video-search-link" href="https://www.youtube.com/results?search_query=${query}" target="_blank" rel="noopener noreferrer" aria-label="Search YouTube for a ${esc(levelLabel.toLowerCase())}-level demonstration of ${esc(exerciseName)}">Find a ${esc(levelLabel.toLowerCase())} demo on YouTube <span aria-hidden="true">↗</span></a>`;
+    const focus = exerciseMuscleLabels(exercise).slice(0, 2).join(" ").toLowerCase();
+    const focusQuery = focus ? ` ${focus}` : "";
+    const query = encodeURIComponent(`${exercise.name}${focusQuery} exercise demonstration ${searchLevel} proper form`);
+    const ariaFocus = focus ? ` focusing on ${esc(focus)}` : "";
+    return `<a class="video-search-link" href="https://www.youtube.com/results?search_query=${query}" target="_blank" rel="noopener noreferrer" aria-label="Search YouTube for a ${esc(levelLabel.toLowerCase())}-level demonstration of ${esc(exercise.name)}${ariaFocus}">Find a ${esc(levelLabel.toLowerCase())} demo on YouTube <span aria-hidden="true">↗</span></a>`;
+  }
+
+  function renderVariationList(exercise) {
+    const variations = exercise.variations || [];
+    if (!variations.length) return "";
+    const items = variations.map((variation) => {
+      const targets = (variation.targets || []).map(muscleGroupLabel).join(" & ");
+      const works = targets ? ` — works ${esc(targets)}` : "";
+      const note = variation.note ? `. ${esc(variation.note)}` : "";
+      return `<li><strong>${esc(variation.option)}</strong>${works}${note}</li>`;
+    }).join("");
+    return `<div class="variation-list"><p class="eyebrow">GRIP &amp; TECHNIQUE OPTIONS</p><p class="variation-help">The same machine or weight can train different muscles. Change grip or foot placement only when it is designed for the option, and ask an instructor to check your form.</p><ul class="variation-options">${items}</ul></div>`;
   }
 
   function renderGripReminder(exercise) {
@@ -1029,8 +1259,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (guide) guide.hidden = !showGuide;
     let visible = 0;
     cards.forEach((card) => {
+      const muscles = (card.dataset.muscles || card.dataset.musclegroup || "").split(" ").filter(Boolean);
       const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
-        (libraryMuscleFilter === "all" || muscleGroupBelongsTo(card.dataset.musclegroup, libraryMuscleFilter)) &&
+        (libraryMuscleFilter === "all" || muscles.some((muscle) => muscleGroupBelongsTo(muscle, libraryMuscleFilter))) &&
         card.dataset.search.includes(searchTerm);
       card.hidden = !matches;
       if (matches) visible += 1;
@@ -1111,15 +1342,18 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         : availableToAdd.has(exercise.id)
           ? `<button class="button ${isAdded ? "button-added" : "button-dark"} library-add-button" data-toggle-exercise="${esc(exercise.id)}" aria-pressed="${isAdded}">${isAdded ? "Added to my plan" : "Add to my plan"} <span aria-hidden="true">${isAdded ? "✓" : "+"}</span></button>`
           : `<button class="button button-outline library-add-button" data-library-plan="${switchPlan.value}">${switchPlan.label} <span aria-hidden="true">→</span></button>`;
-      const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.muscleGroup || ""} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
-      return `<article class="card library-card" data-category="${esc(exercise.category)}" data-musclegroup="${esc(exercise.muscleGroup || "")}" data-search="${esc(searchText)}">
-        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${exercise.isCore ? '<span class="core-badge">Core machine</span>' : ""}${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2></div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
-        <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
+      const variationText = (exercise.variations || []).map((variation) => `${variation.option} ${(variation.targets || []).map(muscleGroupLabel).join(" ")} ${variation.note || ""}`).join(" ");
+      const searchText = `${exercise.name} ${exercise.category} ${exercise.machine} ${exercise.muscleGroup || ""} ${exerciseMuscleLabels(exercise).join(" ")} ${variationText} ${exercise.cues.join(" ")}`.toLocaleLowerCase();
+      const allMuscles = exerciseMuscleTargets(exercise).join(" ");
+      const muscleBadge = exercise.muscleGroup ? `<span class="muscle-target-badge">Focus: ${esc(exerciseMuscleLabels(exercise).join(" · "))}</span>` : "";
+      return `<article class="card library-card" data-category="${esc(exercise.category)}" data-musclegroup="${esc(exercise.muscleGroup || "")}" data-muscles="${esc(allMuscles)}" data-search="${esc(searchText)}">
+        <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${exercise.isCore ? '<span class="core-badge">Core machine</span>' : ""}${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2>${muscleBadge}</div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
+        <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
         ${renderJointComfortCue()}
         <p class="library-equipment">${esc(exercise.machine)}</p>
         <p class="library-load${exercise.warning ? " warning" : ""}">${esc(exercise.load)}</p>
-        <details class="library-instructions"><summary>Setup &amp; form cues</summary><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing:</strong> ${esc(exercise.breath)}</p>${renderGripReminder(exercise)}</details>
-        ${renderVideoSearchLink(exercise.name)}
+        <details class="library-instructions"><summary>Setup &amp; form cues</summary><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing:</strong> ${esc(exercise.breath)}</p>${renderGripReminder(exercise)}${renderVariationList(exercise)}</details>
+        ${renderVideoSearchLink(exercise)}
         ${action}
       </article>`;
       } catch (cardError) {
@@ -1162,15 +1396,54 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const excluded = new Set(state.excludedExerciseIds);
     const suggested = new Set(getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle));
 
+    // Muscle filters for the picker (body part + conditional subsets)
+    const pickerPool = [...getCoreExercises(), ...getAvailableLibraryExercises()];
+    const pickerAvailableParts = MAIN_MUSCLE_GROUPS.filter((part) =>
+      pickerPool.some((exercise) => exerciseMatchesMuscleFilter(exercise, part))
+    );
+    const pickerIsAvailableSubset = (subset) => pickerPool.some((exercise) => exercise.muscleGroup === subset);
+    if (pickerMuscleFilter !== "all" && !pickerAvailableParts.includes(pickerMuscleFilter) && !pickerIsAvailableSubset(pickerMuscleFilter)) {
+      pickerMuscleFilter = "all";
+    }
+    const pickerActivePart = MUSCLE_GROUPS[pickerMuscleFilter]
+      ? pickerMuscleFilter
+      : MAIN_MUSCLE_GROUPS.find((part) => MUSCLE_GROUPS[part].includes(pickerMuscleFilter)) || "";
+    const pickerSubsets = pickerActivePart ? MUSCLE_GROUPS[pickerActivePart].filter(pickerIsAvailableSubset) : [];
+    const pickerMuscleContainer = document.getElementById("picker-muscle-filters");
+    if (pickerMuscleContainer) {
+      if (pickerAvailableParts.length < 2) {
+        pickerMuscleContainer.innerHTML = "";
+        pickerMuscleContainer.hidden = true;
+      } else {
+        pickerMuscleContainer.hidden = false;
+        const partButtons = ["all", ...pickerAvailableParts].map((part) => {
+          const label = part === "all" ? "All muscles" : part;
+          return `<button type="button" data-picker-muscle="${esc(part)}" aria-pressed="${pickerMuscleFilter === part}">${esc(label)}</button>`;
+        }).join("");
+        const subsetRow = pickerSubsets.length > 1
+          ? `<div class="library-subset-filters" role="group" aria-label="Narrow ${esc(pickerActivePart)} exercises by muscle">` +
+            pickerSubsets.map((subset) => `<button type="button" data-picker-muscle="${esc(subset)}" aria-pressed="${pickerMuscleFilter === subset}">${esc(MUSCLE_GROUP_LABELS[subset] || subset)}</button>`).join("") +
+            `</div>`
+          : "";
+        pickerMuscleContainer.innerHTML = partButtons + subsetRow;
+        pickerMuscleContainer.querySelectorAll("button").forEach((button) => {
+          const isSelected = button.dataset.pickerMuscle === pickerMuscleFilter;
+          button.classList.toggle("selected", isSelected);
+          button.setAttribute("aria-pressed", String(isSelected));
+        });
+      }
+    }
+    const pickerMatches = (exercise) => matchesPickerSearch(exercise, pickerSearch) && exerciseMatchesMuscleFilter(exercise, pickerMuscleFilter);
+    const filtersActive = pickerSearch || pickerMuscleFilter !== "all";
+
     // Core machines section (can exclude/deselect)
-    const coreExercises = getCoreExercises().filter((exercise) =>
-      matchesPickerSearch(exercise, pickerSearch));
+    const coreExercises = getCoreExercises().filter(pickerMatches);
     const coreContainer = document.getElementById("picker-core-options");
     const coreEmpty = document.getElementById("picker-core-empty");
     if (coreContainer) {
-      if (pickerSearch && coreExercises.length === 0) {
+      if (filtersActive && coreExercises.length === 0) {
         coreContainer.innerHTML = "";
-        coreEmpty.textContent = `No core machines match "${pickerSearch}".`;
+        coreEmpty.textContent = `No core machines match your search and muscle filter.`;
         coreEmpty.hidden = false;
       } else {
         coreEmpty.hidden = true;
@@ -1180,7 +1453,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         return `
           <label class="picker-option${isExcluded ? "" : " selected"}">
             <input type="checkbox" data-picker-core-exercise="${esc(templateId)}" ${!isExcluded ? "checked" : ""}>
-            <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.machine)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
+            <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong><small>${esc(exercise.machine)} · ${esc(exerciseMuscleLabels(exercise).join(" · ") || exercise.muscleGroup || "")} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
             <span class="picker-option-check" aria-hidden="true">${isExcluded ? "+" : "✓"}</span>
           </label>`;
       }).join("");
@@ -1189,14 +1462,13 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
 
     // Optional movements section (can add/select)
-    const availableExercises = getAvailableLibraryExercises().filter((exercise) =>
-      matchesPickerSearch(exercise, pickerSearch));
+    const availableExercises = getAvailableLibraryExercises().filter(pickerMatches);
     const optionalContainer = document.getElementById("picker-optional-options");
     const optionalEmpty = document.getElementById("picker-optional-empty");
     if (optionalContainer) {
-      if (pickerSearch && availableExercises.length === 0) {
+      if (filtersActive && availableExercises.length === 0) {
         optionalContainer.innerHTML = "";
-        optionalEmpty.textContent = `No optional movements match "${pickerSearch}".`;
+        optionalEmpty.textContent = `No optional movements match your search and muscle filter.`;
         optionalEmpty.hidden = false;
       } else {
         optionalEmpty.hidden = true;
@@ -1205,7 +1477,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         optionalContainer.innerHTML = availableExercises.map((exercise) => `
         <label class="picker-option${selected.has(exercise.id) ? " selected" : ""}">
           <input type="checkbox" data-picker-exercise="${esc(exercise.id)}" ${selected.has(exercise.id) ? "checked" : ""}>
-          <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
+          <span class="picker-option-copy"><strong>${esc(exercise.name)}</strong>${suggested.has(exercise.id) ? '<span class="picker-option-badge">Suggested</span>' : ""}<small>${esc(exercise.category)} · ${esc(exerciseMuscleLabels(exercise).join(" · ") || exercise.muscleGroup || "")} · ${getSetCount(exercise)} sets of ${esc(exercise.repLabel)}</small></span>
           <span class="picker-option-check" aria-hidden="true">${selected.has(exercise.id) ? "✓" : "+"}</span>
         </label>`).join("");
         }
@@ -1247,6 +1519,8 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const today = new Date();
     document.getElementById("today-label").textContent = formatDate(today, { weekday: "long", month: "long", day: "numeric" });
     document.getElementById("week-number").textContent = "WEEK 01";
+    const planSubtitle = document.getElementById("plan-subtitle");
+    if (planSubtitle) planSubtitle.textContent = `${state.target} days · ${getTrainingLocation() === "home" ? "Home" : "Gym"} · ${getTrainingStyleLabel()}`;
     const email = currentUser && currentUser.email ? currentUser.email : "";
     const isGuest = isGuestUser();
     const displayName = state.displayName || getProviderDisplayName().trim() || email || (isGuest ? "Guest session" : "Your account");
@@ -1254,6 +1528,8 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     document.getElementById("account-email").textContent = isGuest ? "Guest · no email linked" : (email && email !== displayName ? email : "");
     document.getElementById("account-avatar").textContent = displayName.charAt(0).toUpperCase();
     document.querySelector(".account-summary").setAttribute("aria-label", `${displayName} account and privacy controls`);
+    const adminButton = document.getElementById("admin-nav-link");
+    if (adminButton) adminButton.hidden = !isFeedbackAdmin();
     if (isGuest) setSyncStatus("Guest account · sign out or clear browser data and this account cannot be recovered.", false);
   }
 
@@ -1665,6 +1941,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
     if (name === "tracking") renderTracking();
     if (name === "feedback") renderFeedback();
+    if (name === "admin") renderAdmin();
   }
 
   function showView(name) {
@@ -1691,6 +1968,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (name !== "workout") renderView(name);
     if (name === "feedback") void loadFeedback(true);
+    if (name === "admin") void loadAdminControls(true);
   }
 
   function startWorkout(session) {
@@ -1754,7 +2032,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const isTreadmill = cardio.name.toLowerCase().includes("treadmill");
       const inclineControl = isTreadmill ? `<div class="incline-control"><label for="treadmill-incline">Treadmill incline <span id="incline-value">0%</span></label><input id="treadmill-incline" type="range" min="0" max="12" step="0.5" value="0" aria-describedby="incline-help"><small id="incline-help">Starts flat. Increase only if it feels easy and comfortable; otherwise stay at 0%.</small></div>` : "";
       content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">YOUR WARM-UP · STEP 1 OF ${total}</p><h1>Easy does it.</h1></div><p class="welcome-copy">${cardio.cue}</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">CARDIO · ${cardio.duration}</span><span class="exercise-count"><strong>01</strong> / ${total}</span></div><h2>${cardio.name}</h2><p class="exercise-load"><strong>${cardio.details}</strong></p>${inclineControl}<div class="exercise-demo">${renderCardioDemo(session, activeWorkout.location)}<span class="demo-caption">EASY, CONVERSATIONAL PACE</span></div><div class="form-cues"><p class="eyebrow">A FEW GENTLE REMINDERS</p><ul class="cue-list"><li>Start slow and settle into a pace that feels comfortable.</li><li>You should be able to talk while you're moving.</li>${isTreadmill ? "<li>Start flat; use a safe walking alternative if you don't have a treadmill.</li>" : "<li>Keep the resistance easy while you learn the machine.</li>"}</ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">NEXT UP · 2–3 MIN</p><h2>Wake up gently.</h2><p>Move through these at an easy pace. Keep every movement comfortable and pain-free.</p><div class="mobility-moves"><span>Arm circles</span><span>Shoulder rolls</span><span>Torso twists</span><span>Shallow hip hinges</span><span>Easy knee bends</span></div></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">↗</span><h2>Ready to move on?</h2><p>Take your time. When your warm-up feels good, continue to the mobility check-in.</p><button class="button button-dark" data-next>Warm-up complete <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop if you feel unwell.</strong> Pause for chest discomfort, dizziness, unusual breathlessness, or sharp pain.</p></div></aside></div>`;
-      content.querySelector(".exercise-panel").insertAdjacentHTML("beforeend", renderVideoSearchLink(cardio.name));
+      content.querySelector(".exercise-panel").insertAdjacentHTML("beforeend", renderVideoSearchLink(cardio));
       const profileReminder = renderProfileSafetyReminder();
       if (profileReminder) content.querySelector(".workout-side").insertAdjacentHTML("afterbegin", profileReminder);
       return;
@@ -1923,7 +2201,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       ? "Check that nearby furniture and equipment are stable; clear the floor before moving."
       : exercise.category ? "Use a comfortable range; ask an instructor if setup is unfamiliar." : "Selector pin secure, hydration nearby, wipe the machine after.";
     const styleLabel = activeWorkout.trainingStyle === "boxercise" ? "BOXERCISE" : activeWorkout.trainingStyle === "bodyweight" ? "BODYWEIGHT" : "STRENGTH";
-    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2><span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVideoSearchLink(exercise.name)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels${knownWeight === null ? "" : " has-weight"}"><span>SET</span><span>REPS</span><span>REPS LEFT</span>${knownWeight === null ? "" : "<span>KG</span>"}<span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label>${knownWeight === null ? "" : `<label><span class="visually-hidden">Set ${setIndex + 1} load in kilograms</span><input class="set-weight" type="number" min="0" max="500" step="0.5" inputmode="decimal" value="${esc(row.weightKg)}" data-set-field="weightKg" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} load in kilograms"></label>`}<input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2>${exercise.muscleGroup ? `<span class="muscle-target-badge">Focus: ${esc(exerciseMuscleLabels(exercise).join(" · "))}</span>` : ""}<span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVariationList(exercise)}${renderVideoSearchLink(exercise)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels${knownWeight === null ? "" : " has-weight"}"><span>SET</span><span>REPS</span><span>REPS LEFT</span>${knownWeight === null ? "" : "<span>KG</span>"}<span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label>${knownWeight === null ? "" : `<label><span class="visually-hidden">Set ${setIndex + 1} load in kilograms</span><input class="set-weight" type="number" min="0" max="500" step="0.5" inputmode="decimal" value="${esc(row.weightKg)}" data-set-field="weightKg" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} load in kilograms"></label>`}<input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
     content.querySelector(".form-cues").insertAdjacentHTML("beforeend", renderGripReminder(exercise));
   }
 
@@ -2373,6 +2651,41 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       downloadProgress();
       return;
     }
+    if (target.dataset.adminFlagToggle) {
+      const key = target.dataset.adminFlagToggle;
+      const next = !(featureFlags.has(key) ? featureFlags.get(key) : true);
+      void runAdminAction(() => adminRepository.saveFeatureFlag({ key, enabled: next }));
+      return;
+    }
+    if (target.dataset.adminOverrideDelete) {
+      const overrideId = target.dataset.adminOverrideDelete;
+      const separator = overrideId.lastIndexOf("|");
+      void runAdminAction(() => adminRepository.deleteFeatureOverride({
+        key: overrideId.slice(0, separator),
+        userId: overrideId.slice(separator + 1),
+      }));
+      return;
+    }
+    if (target.dataset.adminLinkDelete) {
+      void runAdminAction(() => adminRepository.deleteCuratedLink({ id: target.dataset.adminLinkDelete }));
+      return;
+    }
+    if (target.id === "admin-override-save") {
+      const key = document.getElementById("admin-override-feature").value;
+      const userId = document.getElementById("admin-override-user").value.trim();
+      const enabled = document.getElementById("admin-override-enabled").value === "true";
+      void runAdminAction(() => adminRepository.saveFeatureOverride({ key, userId, enabled }));
+      return;
+    }
+    if (target.id === "admin-link-save") {
+      void runAdminAction(() => adminRepository.saveCuratedLink({
+        section: document.getElementById("admin-link-section").value,
+        url: document.getElementById("admin-link-url").value,
+        label: document.getElementById("admin-link-label").value,
+        sortOrder: Number(document.getElementById("admin-link-sort").value) || 0,
+      }));
+      return;
+    }
     if (target.dataset.view) {
       showView(target.dataset.view);
       return;
@@ -2395,6 +2708,11 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (target.dataset.libraryMuscle !== undefined) {
       libraryMuscleFilter = target.dataset.libraryMuscle;
       renderLibrary();
+      return;
+    }
+    if (target.dataset.pickerMuscle !== undefined) {
+      pickerMuscleFilter = target.dataset.pickerMuscle;
+      renderExercisePicker();
       return;
     }
     if (target.dataset.toggleExercise) {

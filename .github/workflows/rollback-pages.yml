@@ -1,0 +1,82 @@
+name: Roll back Pages deploy
+
+# Re-deploys a previous release to GitHub Pages without touching main.
+# Choose a release tag (v1.29), a branch, or a commit SHA in the ref input.
+# Runbook: the admin console lists released versions; tag each release as it
+# ships so rollback targets stay one click away.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to deploy (release tag, branch, or commit SHA)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository at the chosen ref
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Run checks
+        run: |
+          npm run check
+          npm test
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+      - name: Prepare static site
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          SUPABASE_CAPTCHA_PROVIDER: ${{ vars.SUPABASE_CAPTCHA_PROVIDER }}
+          SUPABASE_CAPTCHA_SITE_KEY: ${{ vars.SUPABASE_CAPTCHA_SITE_KEY }}
+        run: |
+          mkdir _site
+          cp index.html app.js auth.js styles.css _site/
+          cp -R src _site/src
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          config = {
+              "supabaseUrl": os.environ.get("SUPABASE_URL", ""),
+              "supabaseAnonKey": os.environ.get("SUPABASE_ANON_KEY", ""),
+              "captchaProvider": os.environ.get("SUPABASE_CAPTCHA_PROVIDER", "").strip().lower(),
+              "captchaSiteKey": os.environ.get("SUPABASE_CAPTCHA_SITE_KEY", ""),
+          }
+          contents = "window.FORM_CONFIG = Object.freeze(" + json.dumps(config) + ");\n"
+          Path("_site/config.js").write_text(contents, encoding="utf-8")
+          PY
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy Pages artifact for the chosen ref
+        id: deployment
+        uses: actions/deploy-pages@v5

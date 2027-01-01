@@ -60,6 +60,7 @@
           <button class="nav-link" data-view="library"><span class="nav-icon" aria-hidden="true">⌕</span> Exercise library</button>
           <button class="nav-link" data-view="tracking"><span class="nav-icon" aria-hidden="true">↗</span> Progress</button>
           <button class="nav-link" data-view="feedback"><span class="nav-icon" aria-hidden="true">✎</span> Feedback</button>
+          <button class="nav-link" data-view="admin" id="admin-nav-link" hidden><span class="nav-icon" aria-hidden="true">⚙</span> Admin</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="side-note">
@@ -75,7 +76,7 @@
           <div class="topbar-left">
             <button class="mobile-brand" data-view="dashboard" aria-label="Exercise App overview"><span class="brand-mark" aria-hidden="true">E</span><span class="mobile-brand-name">Exercise App</span></button>
             <button class="profile-button" id="open-settings" aria-label="Open your weekly plan">
-              <span class="avatar" aria-hidden="true">Y</span>
+              <span class="avatar topbar-avatar" aria-hidden="true">▦</span>
               <span class="profile-copy"><strong>Your plan</strong><small id="plan-subtitle">Personalize your week</small></span>
               <span class="profile-chevron" aria-hidden="true">↗</span>
             </button>
@@ -350,6 +351,17 @@
           <footer class="page-footer"><span>EXERCISE APP · FEEDBACK</span><span>Every good improvement starts with a thought.</span></footer>
         </section>
 
+        <section class="view" id="admin-view" aria-labelledby="admin-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> ADMIN CONTROLS</p>
+            <h1 id="admin-title">Admin<br><em>console.</em></h1>
+            <p class="welcome-copy">Control which features are live for everyone or for a pilot group, curate demonstration links, and re-instate previous releases when a deployment needs a step back.</p>
+          </div>
+          <p class="admin-connection" id="admin-connection" role="status" aria-live="polite"></p>
+          <div id="admin-content"></div>
+          <footer class="page-footer"><span>EXERCISE APP · ADMIN</span><span>Small changes, carefully rolled out.</span></footer>
+        </section>
+
         <section class="view" id="library-view" aria-labelledby="library-title">
           <div class="page-heading library-heading">
             <p class="eyebrow"><span class="eyebrow-dot"></span> EXPLORE AT YOUR OWN PACE</p>
@@ -430,6 +442,8 @@
           <span class="eyebrow">FIND A MOVEMENT</span>
           <input id="picker-search" type="search" placeholder="Search equipment or movement" autocomplete="off" aria-keyshortcuts="/">
         </label>
+
+        <div class="library-filters picker-muscle-filters" id="picker-muscle-filters" role="group" aria-label="Filter exercise picker by muscle"></div>
 
         <details class="picker-section" id="picker-core-section">
           <summary class="picker-section-summary">Core machines · included in every session</summary>

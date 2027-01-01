@@ -763,14 +763,36 @@ function mobilityPose(t) {
 
 /* ============================ SVG rendering ============================ */
 
-function lineAttrs(coords, cls, rig) {
+function lineAttrs(coords, cls, rig, targeted) {
   const pos = `x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}"`;
   if (cls.startsWith("rig-bar")) return `<line class="${cls}" data-rig="${rig}" ${pos}/>`;
   // Body segments get a darker outline pass underneath the brand-green fill
   // so the figure reads as a solid mannequin, not a stick figure.
   const base = cls.split(" ")[0];
   const far = cls.includes("rig-far") ? " rig-far" : "";
-  return `<line class="${base}-outline${far}" data-rig="${rig}o" ${pos}/><line class="${cls}" data-rig="${rig}" ${pos}/>`;
+  const highlight = targeted ? " rig-muscle-target" : "";
+  return `<line class="${base}-outline${far}${highlight}" data-rig="${rig}o" ${pos}/><line class="${cls}${highlight}" data-rig="${rig}" ${pos}/>`;
+}
+
+/* Maps exercise muscle-group subset ids to the rig segments that should glow
+   while the movement runs, so a beginner can see which muscle is working. */
+const DEMO_MUSCLE_TARGETS = {
+  chest: { segments: ["torso"], label: "Chest" },
+  lats: { segments: ["torso"], label: "Lats" },
+  "upper-back": { segments: ["torso"], label: "Upper back" },
+  abs: { segments: ["torso"], label: "Core" },
+  "full-body": { segments: ["torso", "an1", "an2", "af1", "af2", "ln1", "ln2"], label: "Full body" },
+  shoulders: { segments: ["an1", "af1", "torso"], label: "Shoulders" },
+  biceps: { segments: ["an1", "af1"], label: "Biceps" },
+  triceps: { segments: ["an1", "af1"], label: "Triceps" },
+  quads: { segments: ["ln1", "lf1"], label: "Quadriceps" },
+  hamstrings: { segments: ["ln1", "lf1"], label: "Hamstrings" },
+  calves: { segments: ["ln2", "lf2"], label: "Calves" },
+  glutes: { segments: ["torso", "ln1", "lf1"], label: "Glutes" },
+};
+
+function muscleTargetFor(muscleGroup) {
+  return DEMO_MUSCLE_TARGETS[muscleGroup] || null;
 }
 
 function handMarkup(person) {
@@ -787,8 +809,10 @@ function footMarkup(person) {
     <line class="rig-foot" data-rig="footN" x1="${n[2]}" y1="${n[3]}" x2="${n[2] + 8.5}" y2="${n[3]}"/>`;
 }
 
-function personMarkup(kind) {
+function personMarkup(kind, muscleGroup) {
   const { person } = poseAt(kind, 0);
+  const target = muscleTargetFor(muscleGroup);
+  const isTargeted = (segment) => Boolean(target && target.segments.includes(segment));
   let extra = "";
   if (person.bar) {
     extra += lineAttrs(person.bar, "rig-bar", "bar");
@@ -802,17 +826,17 @@ function personMarkup(kind) {
       <circle class="rig-db-end" cx="-8" cy="0" r="3.6"/><circle class="rig-db-end" cx="8" cy="0" r="3.6"/></g>`;
   }
   return `<g class="rig-person">
-    ${lineAttrs(person.af1, "rig-limb rig-far", "af1")}
-    ${lineAttrs(person.af2, "rig-limb rig-far", "af2")}
-    ${lineAttrs(person.lf1, "rig-limb rig-far", "lf1")}
-    ${lineAttrs(person.lf2, "rig-limb rig-far", "lf2")}
+    ${lineAttrs(person.af1, "rig-limb rig-far", "af1", isTargeted("af1"))}
+    ${lineAttrs(person.af2, "rig-limb rig-far", "af2", isTargeted("af2"))}
+    ${lineAttrs(person.lf1, "rig-limb rig-far", "lf1", isTargeted("lf1"))}
+    ${lineAttrs(person.lf2, "rig-limb rig-far", "lf2", isTargeted("lf2"))}
     ${handMarkup(person)}
-    ${lineAttrs(person.torso, "rig-torso", "torso")}
+    ${lineAttrs(person.torso, "rig-torso", "torso", isTargeted("torso"))}
     <circle class="rig-head" data-rig="head" cx="${person.head[0]}" cy="${person.head[1]}" r="8.5"/>
-    ${lineAttrs(person.an1, "rig-limb", "an1")}
-    ${lineAttrs(person.an2, "rig-limb", "an2")}
-    ${lineAttrs(person.ln1, "rig-limb", "ln1")}
-    ${lineAttrs(person.ln2, "rig-limb", "ln2")}
+    ${lineAttrs(person.an1, "rig-limb", "an1", isTargeted("an1"))}
+    ${lineAttrs(person.an2, "rig-limb", "an2", isTargeted("an2"))}
+    ${lineAttrs(person.ln1, "rig-limb", "ln1", isTargeted("ln1"))}
+    ${lineAttrs(person.ln2, "rig-limb", "ln2", isTargeted("ln2"))}
     ${footMarkup(person)}
     ${extra}
   </g>`;
@@ -913,16 +937,30 @@ function guideMarkup(kind) {
   </g>`;
 }
 
-export function renderExerciseDemo(kind) {
+function muscleChipMarkup(muscleGroup) {
+  const target = muscleTargetFor(muscleGroup);
+  if (!target) return "";
+  const text = `WORKING · ${target.label.toUpperCase()}`;
+  const width = Math.round(text.length * 5.2) + 26;
+  return `<g class="demo-muscle-chip" aria-hidden="true" transform="translate(${141 - width / 2},29)">
+    <rect width="${width}" height="15" rx="7.5"/>
+    <text x="${width / 2}" y="10.3" text-anchor="middle">${esc(text)}</text>
+  </g>`;
+}
+
+export function renderExerciseDemo(kind, muscleGroup) {
   const scene = SCENES[kind];
   if (!scene) return "";
   const label = LABELS[kind] ? LABELS[kind][1] : kind;
-  return `<svg class="demo-svg demo-svg-exercise" data-demo="${esc(kind)}" viewBox="0 0 320 190" role="img" aria-label="${esc(label)} movement demonstration">${slowToggle()}
+  const target = muscleTargetFor(muscleGroup);
+  const focusNote = target ? ` The highlighted segments show the working muscle: ${target.label.toLowerCase()}.` : "";
+  return `<svg class="demo-svg demo-svg-exercise${target ? " demo-svg-targeted" : ""}" data-demo="${esc(kind)}" viewBox="0 0 320 190" role="img" aria-label="${esc(label)} movement demonstration.${esc(focusNote)}">${slowToggle()}
     ${FLOOR}
     ${scene.furniture}
     ${machineMarkup(kind)}
-    ${personMarkup(kind)}
+    ${personMarkup(kind, muscleGroup)}
     ${guideMarkup(kind)}
+    ${muscleChipMarkup(muscleGroup)}
   </svg>`;
 }
 
