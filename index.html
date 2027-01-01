@@ -232,6 +232,22 @@
               <div class="card recovery-note"><span class="recovery-icon" aria-hidden="true">☼</span><div><p class="eyebrow">REST IS TRAINING</p><h3>Listen to your body.</h3><p>Feeling very sore? Skip the back-to-back session or take another rest day. Your plan can flex with you.</p></div></div>
             </aside>
           </div>
+          <section class="card planner-card" id="planner-card" aria-labelledby="planner-title">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">PLAN AHEAD</p>
+                <h2 id="planner-title">Book your sessions in advance.</h2>
+                <p class="planner-help">Pick Session A or B for any day of the week. Planned sessions remind you what's coming and turn into a quick log when you're done.</p>
+              </div>
+              <div class="planner-week-nav">
+                <button class="calendar-nav-button" type="button" data-planner-week="-1" aria-label="Previous week">‹</button>
+                <strong id="planner-week-label"></strong>
+                <button class="calendar-nav-button" type="button" data-planner-week="1" aria-label="Next week">›</button>
+                <button class="text-button" type="button" id="planner-today" data-planner-week-today>Today</button>
+              </div>
+            </div>
+            <div class="planner-rows" id="planner-rows"></div>
+          </section>
           <section class="card routine-manager" id="routine-templates" aria-label="Workout schedules"></section>
           <div class="timing-note"><span aria-hidden="true">◷</span><p id="timing-note-copy"><strong>Time estimate:</strong> around 35–40 minutes for the five-machine core session; allow 50–60 minutes if setup, rests and a slower pace take longer. Optional add-ons need extra time. The gentle walk home (~20 minutes) is optional cool-down time.</p></div>
           <footer class="page-footer"><span>EXERCISE APP · BEGINNER WORKOUT COMPANION</span><span>Built for real life, one session at a time.</span></footer>
@@ -404,11 +420,16 @@
           </article>
           <div class="library-grid" id="library-grid"></div>
           <div class="library-empty card" id="library-empty" hidden><span aria-hidden="true">⌕</span><strong>No movements match that search.</strong><p>Try a different word or switch the equipment filter.</p></div>
-          <div class="safety-strip library-safety">
-            <span class="safety-icon" aria-hidden="true">!</span>
-            <p><strong>New to a movement?</strong> Ask a qualified instructor to demonstrate unfamiliar equipment. Start gently; no extra weight or contact is required to make progress.</p>
-            <span class="library-safety-note">Choose a YouTube demo level to add Beginner, Intermediate, or Experienced search terms; results are not verified or app-approved. The featured Dr. Josh, PT bodyweight video is a fixed source link. Check instruction and technique before following along. Optional add-ons use 2 sets of 8.</span>
-          </div>
+          <aside class="library-safety" aria-label="Safety and demonstration guidance">
+            <div class="library-safety-main">
+              <span class="safety-icon" aria-hidden="true">!</span>
+              <div>
+                <strong>New to a movement?</strong>
+                <p>Ask a qualified instructor to demonstrate unfamiliar equipment. Start gently — no extra weight or contact is required to make progress.</p>
+              </div>
+            </div>
+            <p class="library-safety-note">YouTube demo levels (Beginner, Intermediate, Experienced) only change the search terms — results are not verified or app-approved. The featured Dr. Josh, PT bodyweight video is a fixed source link. Check instruction and technique before following along. Optional add-ons use 2 sets of 8.</p>
+          </aside>
           <footer class="page-footer"><span>EXERCISE APP · BEGINNER WORKOUT COMPANION</span><span>Curiosity counts as progress.</span></footer>
         </section>
 

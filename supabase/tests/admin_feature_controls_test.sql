@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(12);
 
 select has_table('public', 'admin_feature_flags', 'admin_feature_flags exists');
 select has_table('public', 'admin_feature_overrides', 'admin_feature_overrides exists');
@@ -46,8 +46,16 @@ select is(
 
 select is(
   (select count(*) from public.admin_feature_flags),
-  5,
-  'the migration seeds the five shipped feature flags'
+  15,
+  'the migrations seed the fifteen shipped feature flags'
+);
+
+select is(
+  (select count(*) from public.admin_feature_flags
+    where feature_key in ('animated-demos', 'rest-timer', 'saved-schedules', 'planner-dates', 'planner-notes',
+                          'planner-quick-log', 'featured-videos', 'weather-widget', 'goals-focus', 'themes')),
+  10,
+  'the expanded feature-control migration seeds the individual feature flags'
 );
 
 select is(

@@ -136,7 +136,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const state = {
       target: 3, goal: "feel", customGoal: "", workouts: [],
       addedExerciseIds: [], dismissedAddOnIds: [], excludedExerciseIds: [],
-      exerciseMetrics: {}, routineTemplates: [], activeRoutineId: null,
+      exerciseMetrics: {}, routineTemplates: [], activeRoutineId: null, plannedSessions: [],
       experienceLevel: "beginner", trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
     state.addedExerciseIds = getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle);
@@ -155,6 +155,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       excludedExerciseIds: Array.isArray(saved.excludedExerciseIds) ? [...new Set(saved.excludedExerciseIds.filter((id) => LIBRARY_CATALOG.some((exercise) => exercise.id === id && exercise.isCore)))] : [],
       exerciseMetrics: sanitizeExerciseMetrics(saved.exerciseMetrics),
       routineTemplates: Array.isArray(saved.routineTemplates) ? saved.routineTemplates.map(sanitizeRoutineTemplate).filter(Boolean).slice(0, 20) : [],
+      plannedSessions: sanitizePlannedSessions(saved.plannedSessions),
       activeRoutineId: null,
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
       experienceLevel: saved.experienceLevel !== undefined ? sanitizeExperienceLevel(saved.experienceLevel) : "beginner",
@@ -184,6 +185,26 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
 
   function sanitizeRoutineTemplate(template) {
     return sanitizeRoutineTemplateData(template, LIBRARY_CATALOG.map((exercise) => exercise.id));
+  }
+
+  function sanitizePlannedSessions(entries) {
+    if (!Array.isArray(entries)) return [];
+    const seen = new Set();
+    const cleaned = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object") continue;
+      const date = typeof entry.date === "string" ? entry.date.trim() : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const session = entry.session === "B" ? "B" : entry.session === "A" ? "A" : null;
+      if (!session) continue;
+      const idKey = `${date}|${session}`;
+      if (seen.has(idKey)) continue;
+      seen.add(idKey);
+      const note = typeof entry.note === "string" ? entry.note.trim().slice(0, 200) : "";
+      cleaned.push({ id: idKey, date, session, note });
+      if (cleaned.length >= 60) break;
+    }
+    return cleaned;
   }
 
   function sanitizeWorkout(workout) {
@@ -373,6 +394,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       curatedLinks = [];
       adminControlsLoaded = false;
       adminControlsError = "";
+      deployRuns = null;
+      deployRunsError = "";
+      plannerWeekOffset = 0;
       applyFeatureGating();
       stopTimer();
       renderAll();
@@ -673,12 +697,23 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
      or for individual pilot members. Flags default to enabled so the app is
      never reduced while the controls database is unavailable. */
   const ADMIN_FEATURE_DEFAULTS = [
-    { key: "exercise-library", label: "Exercise library", description: "Library page with demos, filters and muscle guidance" },
-    { key: "feedback-board", label: "Feedback board", description: "Community feedback board" },
-    { key: "bodyweight-style", label: "Bodyweight style", description: "Bodyweight training style option" },
-    { key: "boxercise-style", label: "Boxercise style", description: "Boxercise training style option" },
-    { key: "youtube-demos", label: "YouTube demos", description: "Demonstration search links on exercise cards" },
+    { key: "exercise-library", label: "Exercise library", description: "Library page with demos, filters and muscle guidance", group: "Pages" },
+    { key: "feedback-board", label: "Feedback board", description: "Community feedback board", group: "Pages" },
+    { key: "bodyweight-style", label: "Bodyweight style", description: "Bodyweight training style option", group: "Training styles" },
+    { key: "boxercise-style", label: "Boxercise style", description: "Boxercise training style option", group: "Training styles" },
+    { key: "animated-demos", label: "Animated movement demos", description: "SVG demonstrations of machines, free weights and bodyweight movements", group: "Session tools" },
+    { key: "rest-timer", label: "Rest timer", description: "Rest timer with set durations during a session", group: "Session tools" },
+    { key: "saved-schedules", label: "Saved schedules", description: "Members can create and switch between named workout schedules", group: "Session tools" },
+    { key: "planner-dates", label: "Planner date stamps", description: "Show calendar dates on planned sessions in the plan-ahead planner", group: "Planning" },
+    { key: "planner-notes", label: "Planner notes", description: "Members can attach a note to a planned session", group: "Planning" },
+    { key: "planner-quick-log", label: "Planner quick log", description: "Start a planned session and log it straight from the planner", group: "Planning" },
+    { key: "youtube-demos", label: "YouTube demos", description: "Demonstration search links on exercise cards", group: "Content" },
+    { key: "featured-videos", label: "Featured videos", description: "Curated video guides in the exercise library", group: "Content" },
+    { key: "weather-widget", label: "Weather card", description: "Local weather summary on the dashboard", group: "Content" },
+    { key: "goals-focus", label: "Goals", description: "Personal goal card and goal-focused stats", group: "Tracking" },
+    { key: "themes", label: "Theme choice", description: "Members can switch appearance themes in settings", group: "Personalisation" },
   ];
+  const ADMIN_FEATURE_GROUPS = ["Pages", "Training styles", "Session tools", "Planning", "Content", "Tracking", "Personalisation"];
   const STYLE_FEATURE_FLAGS = { bodyweight: "bodyweight-style", boxercise: "boxercise-style" };
 
   function featureOverrideId(userId, key) {
@@ -739,6 +774,16 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const flag = STYLE_FEATURE_FLAGS[button.dataset.trainingStyle];
       if (flag) button.hidden = !featureEnabled(flag);
     }
+    const goalsVisible = featureEnabled("goals-focus");
+    const goalsCard = document.querySelector(".goals-card");
+    if (goalsCard) goalsCard.hidden = !goalsVisible;
+    const weatherCard = document.getElementById("weather-card");
+    if (weatherCard) weatherCard.hidden = !featureEnabled("weather-widget");
+    const themeSelect = document.getElementById("app-theme");
+    const themeLabel = document.querySelector('label[for="app-theme"]');
+    const themesVisible = featureEnabled("themes");
+    if (themeSelect) themeSelect.hidden = !themesVisible;
+    if (themeLabel) themeLabel.hidden = !themesVisible;
     const activeView = document.querySelector(".view.active");
     if (activeView && activeView.id === "library-view" && !libraryVisible) showView("dashboard");
     else if (activeView && activeView.id === "feedback-view" && !feedbackVisible) showView("dashboard");
@@ -763,9 +808,52 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       enabled: featureFlags.has(entry.key) ? featureFlags.get(entry.key) : true,
     }));
     for (const [key, enabled] of featureFlags) {
-      if (!known.has(key)) rows.push({ key, label: key, description: "", enabled });
+      if (!known.has(key)) rows.push({ key, label: key, description: "", group: "Other", enabled });
     }
     return rows;
+  }
+
+  function adminFlagGroups() {
+    const rows = adminFeatureState();
+    const groups = [...ADMIN_FEATURE_GROUPS];
+    for (const row of rows) if (!groups.includes(row.group)) groups.push(row.group);
+    return groups.map((group) => ({ group, rows: rows.filter((row) => row.group === group) })).filter((entry) => entry.rows.length);
+  }
+
+  /* Recent Pages deploy runs, read from the public GitHub Actions API so the
+     admin console shows real workflow activity instead of a static list. */
+  let deployRuns = null;
+  let deployRunsError = "";
+
+  function deployRunStatusLabel(run) {
+    if (run.status === "in_progress" || run.status === "queued" || run.status === "waiting") return `${run.status}…`;
+    return run.conclusion || run.status;
+  }
+
+  async function loadDeployRuns(force = false) {
+    if (!force && deployRuns) return;
+    try {
+      const response = await fetch("https://api.github.com/repos/hassank2468/exercise-gym/actions/runs?per_page=6", { headers: { Accept: "application/vnd.github+json" } });
+      if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+      const data = await response.json();
+      deployRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs.slice(0, 6) : [];
+      deployRunsError = "";
+    } catch (error) {
+      deployRunsError = error && error.message ? error.message : "The deploy history could not be loaded.";
+      deployRuns = null;
+    }
+    renderAdmin();
+  }
+
+  function rollbackDiffMarkup(targetVersion) {
+    const targetIndex = RELEASE_HISTORY.findIndex((release) => release.version === targetVersion);
+    if (targetIndex < 0) return "<p class=\"admin-help\">Select a release to review what would change.</p>";
+    if (targetIndex === 0) return `<p class="admin-help">v${esc(targetVersion)} is the live version — nothing would change.</p>`;
+    const losing = RELEASE_HISTORY.slice(0, targetIndex);
+    const items = losing.map((release) => `<li><strong>v${esc(release.version)}</strong> · ${esc(release.title)}<ul>${release.changes.map((change) => `<li>${esc(change)}</li>`).join("")}</ul></li>`).join("");
+    return `<p class="admin-help">Re-installing v${esc(targetVersion)} would remove ${losing.length} release${losing.length === 1 ? "" : "s"} from the live app:</p>
+      <ul class="admin-lost-list">${items}</ul>
+      <p class="admin-help">Member progress, feedback and plans are stored in the database and are untouched by a rollback.</p>`;
   }
 
   function renderAdmin() {
@@ -783,11 +871,13 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         ? `Feature controls are not connected yet (${adminControlsError}). Everything stays enabled meanwhile — apply the admin_feature_controls migration, then refresh.`
         : adminControlsLoaded ? "Connected to the feature controls database." : "Checking feature controls…";
     }
-    const flagRows = adminFeatureState().map((entry) => `
+    const flagRows = adminFlagGroups().map(({ group, rows }) => `
+      <p class="eyebrow admin-flag-group">${esc(group)}</p>
+      ${rows.map((entry) => `
       <div class="admin-flag-row">
         <div><strong>${esc(entry.label)}</strong><br><small>${esc(entry.description || entry.key)}</small></div>
         <button class="button ${entry.enabled ? "button-dark" : "button-outline"}" type="button" data-admin-flag-toggle="${esc(entry.key)}" aria-pressed="${entry.enabled}">${entry.enabled ? "Enabled" : "Disabled"}</button>
-      </div>`).join("");
+      </div>`).join("")}`).join("");
     const overrideRows = [...featureOverrides.entries()].map(([id, enabled]) => {
       const separator = id.lastIndexOf("|");
       const key = id.slice(0, separator);
@@ -799,11 +889,14 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         <div><strong>${esc(link.label || link.url)}</strong><br><small>${esc(link.section)} · <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">open link ↗</a></small></div>
         <button class="text-button" type="button" data-admin-link-delete="${esc(link.id)}">Remove</button>
       </div>`).join("");
-    const versionRows = RELEASE_HISTORY.map((release) => `
-      <div class="admin-flag-row">
-        <div><strong>v${esc(release.version)}</strong> · ${esc(release.title)}<br><small><time datetime="${esc(release.recordedAt)}">${esc(formatTimestamp(release.recordedAt))}</time></small></div>
-        <span class="admin-pill">Released</span>
-      </div>`).join("");
+    const deployRunRows = deployRuns && deployRuns.length
+      ? deployRuns.map((run) => `
+        <div class="admin-flag-row">
+          <div><strong>${esc(run.name || "Deploy")}</strong> · <code>${esc(String(run.head_sha || "").slice(0, 7))}</code><br><small>${esc(deployRunStatusLabel(run))} · ${esc(formatTimestamp(run.created_at))} · <a href="${esc(run.html_url)}" target="_blank" rel="noopener noreferrer">view run ↗</a></small></div>
+          <span class="admin-pill">${esc(deployRunStatusLabel(run))}</span>
+        </div>`).join("")
+      : `<p class="admin-help">${esc(deployRunsError ? `Deploy history could not be loaded (${deployRunsError}).` : "Loading recent deploy runs…")}</p>`;
+    const rollbackOptions = RELEASE_HISTORY.map((release, index) => `<option value="${esc(release.version)}"${index === 0 ? " selected" : ""}>v${esc(release.version)} — ${esc(release.title)}${index === 0 ? " (live)" : ""}</option>`).join("");
     content.innerHTML = `
       <article class="card admin-section">
         <div class="card-heading"><div><p class="eyebrow">FEATURE FLAGS</p><h2>What every member sees</h2></div></div>
@@ -834,10 +927,33 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         <div class="admin-rows">${linkRows || "<p>No curated links yet.</p>"}</div>
       </article>
       <article class="card admin-section">
-        <div class="card-heading"><div><p class="eyebrow">VERSIONS &amp; ROLLBACK</p><h2>Re-instate a previous release</h2></div></div>
-        <p class="admin-help">Rollback is a deployment action, so it runs through GitHub Actions instead of the browser: open the <strong>Roll back Pages deploy</strong> workflow, choose the release tag, branch or commit SHA to re-instate (for example <code>v1.29</code>), and run it. The redeployed version is live in about two minutes with no downtime. Tag each future release as it ships so rollback targets stay one click away.</p>
-        <div class="admin-rows">${versionRows}</div>
+        <div class="card-heading">
+          <div><p class="eyebrow">RELEASES &amp; ROLLBACK</p><h2>Recent deploys</h2></div>
+          <button class="button button-outline" type="button" data-admin-refresh-deploys>Refresh</button>
+        </div>
+        <div class="admin-rows">${deployRunRows}</div>
+      </article>
+      <article class="card admin-section">
+        <div class="card-heading"><div><p class="eyebrow">ROLLBACK</p><h2>Re-instate a previous release</h2></div></div>
+        <ol class="admin-steps">
+          <li>Choose the version to go back to with the selector below.</li>
+          <li>Review the changes you would lose — nothing is deployed until you run the workflow.</li>
+          <li>Open the <a href="https://github.com/hassank2468/exercise-gym/actions/workflows/rollback-pages.yml" target="_blank" rel="noopener noreferrer"><strong>Roll back Pages deploy</strong> workflow ↗</a>.</li>
+          <li>Click <strong>Run workflow</strong> and enter the release tag (for example <code>v1.30</code>), branch or commit SHA as the ref.</li>
+          <li>The chosen version is live in about two minutes with no downtime; refresh the app to confirm.</li>
+        </ol>
+        <div class="admin-form admin-rollback-form">
+          <label>Roll back to<select id="admin-rollback-target">${rollbackOptions}</select></label>
+        </div>
+        <div class="admin-rows" id="admin-rollback-diff">${rollbackDiffMarkup(RELEASE_HISTORY[0].version)}</div>
       </article>`;
+    const rollbackSelect = document.getElementById("admin-rollback-target");
+    if (rollbackSelect) {
+      rollbackSelect.addEventListener("change", () => {
+        const diff = document.getElementById("admin-rollback-diff");
+        if (diff) diff.innerHTML = rollbackDiffMarkup(rollbackSelect.value);
+      });
+    }
   }
 
   function renderReleaseNotes() {
@@ -1256,7 +1372,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const guide = document.getElementById("bodyweight-video-guide");
     const searchTerm = librarySearch.trim().toLocaleLowerCase();
     const showGuide = Boolean(guide && libraryFilter === "Bodyweight" && guide.dataset.search.includes(searchTerm));
-    if (guide) guide.hidden = !showGuide;
+    if (guide) guide.hidden = !showGuide || !featureEnabled("featured-videos");
     let visible = 0;
     cards.forEach((card) => {
       const muscles = (card.dataset.muscles || card.dataset.musclegroup || "").split(" ").filter(Boolean);
@@ -1348,7 +1464,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const muscleBadge = exercise.muscleGroup ? `<span class="muscle-target-badge">Focus: ${esc(exerciseMuscleLabels(exercise).join(" · "))}</span>` : "";
       return `<article class="card library-card" data-category="${esc(exercise.category)}" data-musclegroup="${esc(exercise.muscleGroup || "")}" data-muscles="${esc(allMuscles)}" data-search="${esc(searchText)}">
         <div class="library-card-heading"><div><span class="library-category">${esc(exercise.category)}</span>${exercise.isCore ? '<span class="core-badge">Core machine</span>' : ""}${suggested.has(exercise.id) ? '<span class="suggested">Suggested</span>' : ""}<h2>${esc(exercise.name)}</h2>${muscleBadge}</div><span class="library-prescription">${getSetCount(exercise)} × ${esc(exercise.repLabel)}</span></div>
-        <div class="exercise-demo library-demo">${renderExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
+        <div class="exercise-demo library-demo">${gatedExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">START · MOVE · RETURN SLOWLY</span></div>
         ${renderJointComfortCue()}
         <p class="library-equipment">${esc(exercise.machine)}</p>
         <p class="library-load${exercise.warning ? " warning" : ""}">${esc(exercise.load)}</p>
@@ -1596,6 +1712,118 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return (state.workouts.length + offset) % 2 === 0 ? "A" : "B";
   }
 
+  /* Feature-gated demo wrappers: when an administrator disables animated
+     demos, show a calm static placeholder instead of the SVG animations. */
+  const DEMO_DISABLED_COPY = `<div class="demo-disabled"><span aria-hidden="true">▢</span><p>Demo animations are turned off. Follow the setup and movement cues, or ask an instructor to show you the movement.</p></div>`;
+
+  function gatedExerciseDemo(demo, muscleGroup) {
+    return featureEnabled("animated-demos") ? renderExerciseDemo(demo, muscleGroup) : DEMO_DISABLED_COPY;
+  }
+
+  function gatedCardioDemo(session, location) {
+    return featureEnabled("animated-demos") ? renderCardioDemo(session, location) : DEMO_DISABLED_COPY;
+  }
+
+  function gatedMobilityDemo() {
+    return featureEnabled("animated-demos") ? renderMobilityDemo() : DEMO_DISABLED_COPY;
+  }
+
+  /* Plan-ahead planner: members schedule future sessions on real calendar
+     dates, add notes, and log them straight from the planner. Sub-features
+     (dates, notes, quick log) can each be switched off by administrators. */
+  let plannerWeekOffset = 0;
+
+  function plannerWeekStart(offset) {
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + offset * 7);
+    return monday;
+  }
+
+  function plannerEntriesForDate(dateKey) {
+    return state.plannedSessions.filter((entry) => entry.date === dateKey);
+  }
+
+  function isPlannedSessionLogged(entry) {
+    return state.workouts.some((workout) => {
+      if (workout.session !== entry.session) return false;
+      try { return toDateKey(new Date(workout.date)) === entry.date; } catch (error) { return false; }
+    });
+  }
+
+  function plannerWeekLabel(weekStart) {
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    const range = `${formatDate(weekStart)} – ${formatDate(weekEnd)}`;
+    if (plannerWeekOffset === 0) return `This week · ${range}`;
+    if (plannerWeekOffset === 1) return `Next week · ${range}`;
+    if (plannerWeekOffset === -1) return `Last week · ${range}`;
+    return range;
+  }
+
+  function renderPlanner() {
+    const card = document.getElementById("planner-card");
+    const list = document.getElementById("planner-rows");
+    if (!card || !list) return;
+    const showDates = featureEnabled("planner-dates");
+    const showNotes = featureEnabled("planner-notes");
+    const showQuickLog = featureEnabled("planner-quick-log");
+    const weekStart = plannerWeekStart(plannerWeekOffset);
+    document.getElementById("planner-week-label").textContent = plannerWeekLabel(weekStart);
+    const todayKey = toDateKey(new Date());
+    const rows = DAY_SHORT.map((dayLabel, dayIndex) => {
+      const date = new Date(weekStart);
+      date.setDate(weekStart.getDate() + dayIndex);
+      const dateKey = toDateKey(date);
+      const entries = plannerEntriesForDate(dateKey);
+      const sessionButtons = ["A", "B"].map((session) => {
+        const active = entries.some((entry) => entry.session === session);
+        return `<button class="planner-session-btn${active ? " active" : ""}" type="button" data-planner-toggle="${esc(dateKey)}" data-planner-session="${session}" aria-pressed="${active}">${session === "A" ? "Session A" : "Session B"}</button>`;
+      }).join("");
+      const entryRows = entries.map((entry) => {
+        const logged = isPlannedSessionLogged(entry);
+        const status = logged
+          ? `<span class="planner-status logged">Logged ✓</span>`
+          : `<span class="planner-status">Planned</span>`;
+        const noteMarkup = showNotes
+          ? `<form class="planner-note-form" data-planner-note="${esc(entry.id)}"><input type="text" name="note" maxlength="200" value="${esc(entry.note)}" placeholder="Note for this session (e.g. try the half-step add-on)" aria-label="Note for session ${entry.session} on ${esc(entry.date)}"><button class="text-button" type="submit">Save</button></form>`
+          : entry.note ? `<p class="planner-note">${esc(entry.note)}</p>` : "";
+        const quickLog = showQuickLog && !logged
+          ? `<button class="text-button planner-log-btn" type="button" data-planner-log="${esc(entry.date)}" data-planner-log-session="${entry.session}">Log this session <span aria-hidden="true">→</span></button>`
+          : "";
+        return `<div class="planner-entry${logged ? " logged" : ""}">
+          <span class="planner-entry-session">Session ${entry.session}</span>
+          ${status}${quickLog}
+          ${noteMarkup}
+          <button class="text-button planner-remove" type="button" data-planner-remove="${esc(entry.id)}" aria-label="Remove planned session ${entry.session} on ${esc(entry.date)}">Remove</button>
+        </div>`;
+      }).join("");
+      return `<div class="planner-row${dateKey === todayKey ? " today" : ""}">
+        <div class="planner-day">
+          <strong>${DAY_NAMES[dayIndex]}</strong>
+          ${showDates ? `<span class="planner-date">${esc(dateKey)}</span>` : ""}
+          ${dateKey === todayKey ? `<span class="planner-today-pill">Today</span>` : ""}
+        </div>
+        <div class="planner-actions">${sessionButtons}</div>
+        <div class="planner-entries">${entryRows || `<span class="planner-empty">Nothing planned</span>`}</div>
+      </div>`;
+    }).join("");
+    list.innerHTML = rows;
+    const noteCopy = document.getElementById("planner-note");
+    if (noteCopy) noteCopy.hidden = !showNotes;
+  }
+
+  function setPlannedSession(dateKey, session) {
+    const existing = state.plannedSessions.find((entry) => entry.date === dateKey && entry.session === session);
+    if (existing) {
+      state.plannedSessions = state.plannedSessions.filter((entry) => entry !== existing);
+    } else if (state.plannedSessions.length < 60) {
+      state.plannedSessions.push({ id: `${dateKey}|${session}`, date: dateKey, session, note: "" });
+      state.plannedSessions.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    saveState();
+    renderPlan();
+  }
+
   function renderPlan() {
     document.querySelectorAll("[data-target]").forEach((button) => {
       const selected = Number(button.dataset.target) === state.target;
@@ -1639,6 +1867,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       </button>`;
     }).join("");
     planList.innerHTML = `<div class="schedule-head"><span>DAY</span><span>YOUR PLAN</span><span>STATUS</span></div>${rows}`;
+    const routineManager = document.getElementById("routine-templates");
+    if (routineManager) routineManager.hidden = !featureEnabled("saved-schedules");
+    renderPlanner();
     renderRoutineTemplates();
     renderPlanDetail(selectedPlanDay);
   }
@@ -1968,7 +2199,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (name !== "workout") renderView(name);
     if (name === "feedback") void loadFeedback(true);
-    if (name === "admin") void loadAdminControls(true);
+    if (name === "admin") { void loadAdminControls(true); void loadDeployRuns(); }
   }
 
   function startWorkout(session) {
@@ -2031,7 +2262,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (index === 0) {
       const isTreadmill = cardio.name.toLowerCase().includes("treadmill");
       const inclineControl = isTreadmill ? `<div class="incline-control"><label for="treadmill-incline">Treadmill incline <span id="incline-value">0%</span></label><input id="treadmill-incline" type="range" min="0" max="12" step="0.5" value="0" aria-describedby="incline-help"><small id="incline-help">Starts flat. Increase only if it feels easy and comfortable; otherwise stay at 0%.</small></div>` : "";
-      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">YOUR WARM-UP · STEP 1 OF ${total}</p><h1>Easy does it.</h1></div><p class="welcome-copy">${cardio.cue}</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">CARDIO · ${cardio.duration}</span><span class="exercise-count"><strong>01</strong> / ${total}</span></div><h2>${cardio.name}</h2><p class="exercise-load"><strong>${cardio.details}</strong></p>${inclineControl}<div class="exercise-demo">${renderCardioDemo(session, activeWorkout.location)}<span class="demo-caption">EASY, CONVERSATIONAL PACE</span></div><div class="form-cues"><p class="eyebrow">A FEW GENTLE REMINDERS</p><ul class="cue-list"><li>Start slow and settle into a pace that feels comfortable.</li><li>You should be able to talk while you're moving.</li>${isTreadmill ? "<li>Start flat; use a safe walking alternative if you don't have a treadmill.</li>" : "<li>Keep the resistance easy while you learn the machine.</li>"}</ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">NEXT UP · 2–3 MIN</p><h2>Wake up gently.</h2><p>Move through these at an easy pace. Keep every movement comfortable and pain-free.</p><div class="mobility-moves"><span>Arm circles</span><span>Shoulder rolls</span><span>Torso twists</span><span>Shallow hip hinges</span><span>Easy knee bends</span></div></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">↗</span><h2>Ready to move on?</h2><p>Take your time. When your warm-up feels good, continue to the mobility check-in.</p><button class="button button-dark" data-next>Warm-up complete <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop if you feel unwell.</strong> Pause for chest discomfort, dizziness, unusual breathlessness, or sharp pain.</p></div></aside></div>`;
+      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">YOUR WARM-UP · STEP 1 OF ${total}</p><h1>Easy does it.</h1></div><p class="welcome-copy">${cardio.cue}</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">CARDIO · ${cardio.duration}</span><span class="exercise-count"><strong>01</strong> / ${total}</span></div><h2>${cardio.name}</h2><p class="exercise-load"><strong>${cardio.details}</strong></p>${inclineControl}<div class="exercise-demo">${gatedCardioDemo(session, activeWorkout.location)}<span class="demo-caption">EASY, CONVERSATIONAL PACE</span></div><div class="form-cues"><p class="eyebrow">A FEW GENTLE REMINDERS</p><ul class="cue-list"><li>Start slow and settle into a pace that feels comfortable.</li><li>You should be able to talk while you're moving.</li>${isTreadmill ? "<li>Start flat; use a safe walking alternative if you don't have a treadmill.</li>" : "<li>Keep the resistance easy while you learn the machine.</li>"}</ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">NEXT UP · 2–3 MIN</p><h2>Wake up gently.</h2><p>Move through these at an easy pace. Keep every movement comfortable and pain-free.</p><div class="mobility-moves"><span>Arm circles</span><span>Shoulder rolls</span><span>Torso twists</span><span>Shallow hip hinges</span><span>Easy knee bends</span></div></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">↗</span><h2>Ready to move on?</h2><p>Take your time. When your warm-up feels good, continue to the mobility check-in.</p><button class="button button-dark" data-next>Warm-up complete <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Stop if you feel unwell.</strong> Pause for chest discomfort, dizziness, unusual breathlessness, or sharp pain.</p></div></aside></div>`;
       content.querySelector(".exercise-panel").insertAdjacentHTML("beforeend", renderVideoSearchLink(cardio));
       const profileReminder = renderProfileSafetyReminder();
       if (profileReminder) content.querySelector(".workout-side").insertAdjacentHTML("afterbegin", profileReminder);
@@ -2170,7 +2401,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const equipmentPrompt = activeWorkout.trainingStyle === "boxercise"
         ? "<strong>Non-contact only:</strong> clear a non-slip space; use no bag, weights, sparring, jumping or forceful punches."
         : activeWorkout.location === "home" ? "<strong>Check your space:</strong> use a stable chair or bench and clear the floor before starting." : "<strong>First time on a machine?</strong> Ask a gym instructor to show you the seat, pin and safe range.";
-      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">MOBILITY · STEP 2 OF ${total}</p><h1>Find your range.</h1></div><p class="welcome-copy">A couple minutes is enough. These easy movements are a warm hello to your joints — not a stretch test.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">GENTLE MOVEMENT · 2–3 MIN</span><span class="exercise-count"><strong>02</strong> / ${total}</span></div><h2>A little mobility.</h2><p class="exercise-load"><strong>Keep it shallow &amp; easy</strong></p><div class="exercise-demo">${renderMobilityDemo()}<span class="demo-caption">MOVE WITHOUT PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">MOVE WITH EASE</p><ul class="cue-list"><li>Arm circles and shoulder rolls — small, relaxed movements.</li><li>Gentle torso twists without forcing your range.</li><li>Shallow hip hinges and knee bends, only as comfortable.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">YOUR CORE ROUTINE</p><h2>${coreDescription}</h2><p>${restDescription} Use a comfortable, controlled pace.${esc(addOnMessage)}</p>${addOnChips ? `<div class="selected-exercise-chips">${addOnChips}</div>` : ""}<button class="text-button mobility-picker-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">↗</span></button></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✓</span><h2>You're ready.</h2><p>Choose a movement, check your setup and move through one exercise at a time.</p><button class="button button-dark" data-next>Start with ${esc(activeWorkout.exercises[0].name)} <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p>${equipmentPrompt}</p></div></aside></div>`;
+      content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">MOBILITY · STEP 2 OF ${total}</p><h1>Find your range.</h1></div><p class="welcome-copy">A couple minutes is enough. These easy movements are a warm hello to your joints — not a stretch test.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">GENTLE MOVEMENT · 2–3 MIN</span><span class="exercise-count"><strong>02</strong> / ${total}</span></div><h2>A little mobility.</h2><p class="exercise-load"><strong>Keep it shallow &amp; easy</strong></p><div class="exercise-demo">${gatedMobilityDemo()}<span class="demo-caption">MOVE WITHOUT PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">MOVE WITH EASE</p><ul class="cue-list"><li>Arm circles and shoulder rolls — small, relaxed movements.</li><li>Gentle torso twists without forcing your range.</li><li>Shallow hip hinges and knee bends, only as comfortable.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">YOUR CORE ROUTINE</p><h2>${coreDescription}</h2><p>${restDescription} Use a comfortable, controlled pace.${esc(addOnMessage)}</p>${addOnChips ? `<div class="selected-exercise-chips">${addOnChips}</div>` : ""}<button class="text-button mobility-picker-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">↗</span></button></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✓</span><h2>You're ready.</h2><p>Choose a movement, check your setup and move through one exercise at a time.</p><button class="button button-dark" data-next>Start with ${esc(activeWorkout.exercises[0].name)} <span aria-hidden="true">→</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p>${equipmentPrompt}</p></div></aside></div>`;
       return;
     }
     if (index < total - 1) {
@@ -2180,7 +2411,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
     const timing = activeWorkout.location === "home" ? "A short home session may take around 20–30 minutes, depending on your pace and rest. Add-ons take extra time." : "Plan roughly 35–40 minutes for the session in the gym; allow 50–60 minutes if setup and rests take longer.";
     const hygiene = activeWorkout.location === "home" ? "Keep your floor space clear and put weights down carefully." : "Drink water and wipe down machines before you leave.";
-    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">COOL-DOWN · STEP ${total} OF ${total}</p><h1>Ease back out.</h1></div><p class="welcome-copy">Finish with a few gentle stretches, a drink of water, and a moment to notice how you feel.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">COOL-DOWN · ABOUT 5 MIN</span><span class="exercise-count"><strong>${String(total).padStart(2, "0")}</strong> / ${total}</span></div><h2>Leave some room to breathe.</h2><p class="exercise-load"><strong>Easy, comfortable stretches</strong></p><div class="exercise-demo">${renderMobilityDemo()}<span class="demo-caption">NO BOUNCING · NO PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">A QUIET FINISH</p><ul class="cue-list"><li>Choose a few gentle stretches for the muscles you used.</li><li>Hold only to a comfortable, gentle stretch; never pull or force a joint farther.</li><li>Drink some water and notice how your body feels.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">A NOTE ON TIMING</p><h2>You set the pace.</h2><p>${timing} A slower pace is completely fine.</p></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✳</span><h2>That's your session.</h2><p>Check off any stretches you did, then save your visit to your history.</p><button class="button button-dark" data-finish>Finish &amp; save <span aria-hidden="true">✓</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>${hygiene}</strong> Take care as you finish.</p></div></aside></div>`;
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">COOL-DOWN · STEP ${total} OF ${total}</p><h1>Ease back out.</h1></div><p class="welcome-copy">Finish with a few gentle stretches, a drink of water, and a moment to notice how you feel.</p></div><div class="workout-progress"><span style="width:${percent}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">COOL-DOWN · ABOUT 5 MIN</span><span class="exercise-count"><strong>${String(total).padStart(2, "0")}</strong> / ${total}</span></div><h2>Leave some room to breathe.</h2><p class="exercise-load"><strong>Easy, comfortable stretches</strong></p><div class="exercise-demo">${gatedMobilityDemo()}<span class="demo-caption">NO BOUNCING · NO PAIN</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">A QUIET FINISH</p><ul class="cue-list"><li>Choose a few gentle stretches for the muscles you used.</li><li>Hold only to a comfortable, gentle stretch; never pull or force a joint farther.</li><li>Drink some water and notice how your body feels.</li></ul></div></article><aside class="workout-side"><article class="card mobility-panel"><p class="eyebrow">A NOTE ON TIMING</p><h2>You set the pace.</h2><p>${timing} A slower pace is completely fine.</p></article><article class="card finish-card"><span class="finish-symbol" aria-hidden="true">✳</span><h2>That's your session.</h2><p>Check off any stretches you did, then save your visit to your history.</p><button class="button button-dark" data-finish>Finish &amp; save <span aria-hidden="true">✓</span></button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>${hygiene}</strong> Take care as you finish.</p></div></aside></div>`;
   }
 
   function renderExerciseStep(content, index, total) {
@@ -2201,7 +2432,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       ? "Check that nearby furniture and equipment are stable; clear the floor before moving."
       : exercise.category ? "Use a comfortable range; ask an instructor if setup is unfamiliar." : "Selector pin secure, hydration nearby, wipe the machine after.";
     const styleLabel = activeWorkout.trainingStyle === "boxercise" ? "BOXERCISE" : activeWorkout.trainingStyle === "bodyweight" ? "BODYWEIGHT" : "STRENGTH";
-    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2>${exercise.muscleGroup ? `<span class="muscle-target-badge">Focus: ${esc(exerciseMuscleLabels(exercise).join(" · "))}</span>` : ""}<span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${renderExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVariationList(exercise)}${renderVideoSearchLink(exercise)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels${knownWeight === null ? "" : " has-weight"}"><span>SET</span><span>REPS</span><span>REPS LEFT</span>${knownWeight === null ? "" : "<span>KG</span>"}<span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label>${knownWeight === null ? "" : `<label><span class="visually-hidden">Set ${setIndex + 1} load in kilograms</span><input class="set-weight" type="number" min="0" max="500" step="0.5" inputmode="decimal" value="${esc(row.weightKg)}" data-set-field="weightKg" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} load in kilograms"></label>`}<input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article><article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article><div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
+    content.innerHTML = `<div class="workout-heading"><div><p class="eyebrow">${styleLabel} · STEP ${index + 1} OF ${total}</p><h1>One rep at a time.</h1></div><p class="welcome-copy">${setCount} sets of ${esc(targetDescription)} at a comfortable pace. Take your time between sets and between exercises. You can always pause or stop.</p></div><div class="workout-progress"><span style="width:${index / total * 100}%"></span></div><div class="workout-layout"><article class="card exercise-panel"><div class="exercise-top"><span class="exercise-tag">${esc(equipment)} · ${setCount} × ${esc(targetDescription)}</span><span class="exercise-count"><strong>${String(exerciseIndex + 3).padStart(2, "0")}</strong> / ${total}</span></div><h2>${esc(exercise.name)}</h2>${exercise.muscleGroup ? `<span class="muscle-target-badge">Focus: ${esc(exerciseMuscleLabels(exercise).join(" · "))}</span>` : ""}<span class="exercise-load${exercise.warning ? " warning" : ""}"><strong>${esc(exercise.load)}</strong></span><div class="exercise-demo">${gatedExerciseDemo(exercise.demo, exercise.muscleGroup)}<span class="demo-caption">CONTROLLED · COMFORTABLE RANGE</span></div>${renderJointComfortCue()}<div class="form-cues"><p class="eyebrow">SET UP &amp; MOVE WELL</p><ul class="cue-list">${exercise.cues.map((cue) => `<li>${esc(cue)}</li>`).join("")}</ul><p class="breath-tip"><strong>Breathing &amp; tempo:</strong> ${esc(exercise.breath)} ${esc(formReminder)}</p>${renderVariationList(exercise)}${renderVideoSearchLink(exercise)}</div></article><aside class="workout-side"><article class="card sets-panel"><div class="card-heading"><div><p class="eyebrow">YOUR SETS</p><h2>Log your reps.</h2></div><span class="exercise-count">${rows.filter((row) => row.done).length}/${setCount} ✓</span></div><p class="sets-help">Mark each completed set. RIR = reps you feel you could still do; aim to finish with 2 or more in reserve. ${esc(rest)}.</p><div class="set-labels${knownWeight === null ? "" : " has-weight"}"><span>SET</span><span>REPS</span><span>REPS LEFT</span>${knownWeight === null ? "" : "<span>KG</span>"}<span>✓</span></div>${rows.map((row, setIndex) => `<div class="set-row" data-set-row="${setIndex}"><span class="set-label">Set ${setIndex + 1}</span><label><span class="visually-hidden">Set ${setIndex + 1} reps</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(row.reps)}" data-set-field="reps" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} repetitions"></label><label><span class="visually-hidden">Set ${setIndex + 1} reps in reserve</span><input type="number" min="0" max="20" inputmode="numeric" value="${esc(row.rir)}" data-set-field="rir" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} reps left in reserve"></label>${knownWeight === null ? "" : `<label><span class="visually-hidden">Set ${setIndex + 1} load in kilograms</span><input class="set-weight" type="number" min="0" max="500" step="0.5" inputmode="decimal" value="${esc(row.weightKg)}" data-set-field="weightKg" data-set-index="${setIndex}" aria-label="Set ${setIndex + 1} load in kilograms"></label>`}<input class="set-done" type="checkbox" ${row.done ? "checked" : ""} data-set-field="done" data-set-index="${setIndex}" aria-label="Mark set ${setIndex + 1} completed"></div>`).join("")}<label class="controlled-check"><input type="checkbox" data-controlled-exercise="${esc(exercise.name)}" ${activeWorkout.controlled[exercise.name] ? "checked" : ""}><span>I kept all ${setCount} sets smooth and controlled.</span></label><div class="workout-actions"><button class="button button-outline" data-prev>Previous</button><button class="button button-dark" data-next>${exerciseIndex === activeWorkout.exercises.length - 1 ? "Cool down" : "Next exercise"} <span aria-hidden="true">→</span></button></div></article>${featureEnabled("rest-timer") ? `<article class="card timer-card"><div class="timer-copy"><p class="eyebrow">REST TIMER</p><p>1.5–2 min between exercises</p></div><span class="timer-readout" id="timer-readout">01:00</span><button class="button button-outline" data-timer="60">Start 1 min</button></article>` : ""}<div class="session-safety"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Sharp pain, numbness or painful clicking?</strong> Stop that movement. Ask an instructor to check the setup before trying again.</p></div></aside></div>`;
     content.querySelector(".form-cues").insertAdjacentHTML("beforeend", renderGripReminder(exercise));
   }
 
@@ -2651,6 +2882,11 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       downloadProgress();
       return;
     }
+    if (target.dataset.adminRefreshDeploys !== undefined) {
+      deployRuns = null;
+      void loadDeployRuns(true);
+      return;
+    }
     if (target.dataset.adminFlagToggle) {
       const key = target.dataset.adminFlagToggle;
       const next = !(featureFlags.has(key) ? featureFlags.get(key) : true);
@@ -2797,6 +3033,30 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
     if (target.dataset.startSession) {
       startWorkout(target.dataset.startSession);
+      return;
+    }
+    if (target.dataset.plannerWeekToday !== undefined) {
+      plannerWeekOffset = 0;
+      renderPlanner();
+      return;
+    }
+    if (target.dataset.plannerWeek !== undefined) {
+      plannerWeekOffset = Math.max(-4, Math.min(8, plannerWeekOffset + Number(target.dataset.plannerWeek)));
+      renderPlanner();
+      return;
+    }
+    if (target.dataset.plannerToggle) {
+      setPlannedSession(target.dataset.plannerToggle, target.dataset.plannerSession);
+      return;
+    }
+    if (target.dataset.plannerRemove) {
+      state.plannedSessions = state.plannedSessions.filter((entry) => entry.id !== target.dataset.plannerRemove);
+      saveState();
+      renderPlan();
+      return;
+    }
+    if (target.dataset.plannerLog) {
+      startWorkout(target.dataset.plannerLogSession);
       return;
     }
     if (target.hasAttribute("data-start-guided")) {
@@ -2978,6 +3238,16 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (form.matches("[data-edit-routine]")) {
       event.preventDefault();
       updateRoutineFromForm(form);
+    }
+    if (form.matches("[data-planner-note]")) {
+      event.preventDefault();
+      const entry = state.plannedSessions.find((item) => item.id === form.dataset.plannerNote);
+      if (entry) {
+        entry.note = String(form.elements.note.value || "").trim().slice(0, 200);
+        saveState();
+        renderPlanner();
+        showToast(entry.note ? "Note saved for this session." : "Note cleared.");
+      }
     }
   });
 
