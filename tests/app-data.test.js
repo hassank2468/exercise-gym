@@ -7,6 +7,7 @@ import {
   exerciseMetrics,
   MUSCLE_GROUPS,
   MAIN_MUSCLE_GROUPS,
+  MUSCLE_GROUP_LABELS,
   muscleGroupBelongsTo,
   EXERCISES
 } from "../src/data/app-data.js";
@@ -72,16 +73,15 @@ test("falls back to documented defaults for sets and reps metrics", () => {
 test("every exercise muscleGroup resolves within the MUSCLE_GROUPS hierarchy", () => {
   const allExercises = [...EXERCISES, ...LIBRARY_CATALOG];
   for (const exercise of allExercises) {
-    if (exercise.muscleGroup) {
-      let found = false;
-      for (const [mainGroup, subgroups] of Object.entries(MUSCLE_GROUPS)) {
-        if (subgroups.includes(exercise.muscleGroup)) {
-          found = true;
-          break;
-        }
+    assert.ok(exercise.muscleGroup, `Exercise "${exercise.name}" is missing a muscleGroup`);
+    let found = false;
+    for (const [mainGroup, subgroups] of Object.entries(MUSCLE_GROUPS)) {
+      if (subgroups.includes(exercise.muscleGroup)) {
+        found = true;
+        break;
       }
-      assert.ok(found, `Exercise "${exercise.name}" has unknown muscleGroup "${exercise.muscleGroup}"`);
     }
+    assert.ok(found, `Exercise "${exercise.name}" has unknown muscleGroup "${exercise.muscleGroup}"`);
   }
 });
 
@@ -95,6 +95,25 @@ test("muscleGroupBelongsTo maps subgroups to main groups", () => {
   // cross-group should be false
   assert.ok(!muscleGroupBelongsTo("biceps", "Chest"), "biceps should not belong to Chest");
   assert.ok(!muscleGroupBelongsTo("abs", "Back"), "abs should not belong to Back");
+});
+
+// QA — functional: subset-tier filtering matches the exact subset, and "all" matches everything
+test("muscleGroupBelongsTo supports subset-tier filters and the all filter", () => {
+  assert.ok(muscleGroupBelongsTo("biceps", "biceps"), "subset filter should match its own subset");
+  assert.ok(!muscleGroupBelongsTo("triceps", "biceps"), "subset filter should not match a sibling subset");
+  assert.ok(muscleGroupBelongsTo("lats", "all"), "all filter should match any group");
+  assert.ok(muscleGroupBelongsTo("lats", undefined), "missing filter should match any group");
+  assert.ok(!muscleGroupBelongsTo("", "Chest"), "exercises without a muscle group stay hidden under a part filter");
+});
+
+// QA — technical: every subset id has a display label so filter chips render cleanly
+test("MUSCLE_GROUP_LABELS covers every subset id exactly once", () => {
+  const subsets = Object.values(MUSCLE_GROUPS).flat();
+  assert.equal(new Set(subsets).size, subsets.length, "subset ids must be unique across body parts");
+  for (const subset of subsets) {
+    assert.ok(MUSCLE_GROUP_LABELS[subset], `subset "${subset}" is missing a label`);
+  }
+  assert.equal(Object.keys(MUSCLE_GROUP_LABELS).length, subsets.length, "labels should not contain unused entries");
 });
 
 // QA — security: exercise names and cues contain no unescaped HTML-significant characters

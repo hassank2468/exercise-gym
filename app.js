@@ -25,6 +25,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     ALL_LIBRARY_EXERCISES, LIBRARY_CATALOG, CARDIO, JOINT_SAFETY_COPY,
     SCHEDULE_3, SCHEDULE_4, FEEDBACK_PAGE_SIZE, FEEDBACK_STATUSES,
     FEEDBACK_CATEGORIES,
+    MUSCLE_GROUPS, MAIN_MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, muscleGroupBelongsTo,
   } = appData;
   let feedbackRepository = null;
   let progressRepository = null;
@@ -1029,7 +1030,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     let visible = 0;
     cards.forEach((card) => {
       const matches = (libraryFilter === "all" || card.dataset.category === libraryFilter) &&
-        (libraryMuscleFilter === "all" || appData.muscleGroupBelongsTo(card.dataset.musclegroup, libraryMuscleFilter)) &&
+        (libraryMuscleFilter === "all" || muscleGroupBelongsTo(card.dataset.musclegroup, libraryMuscleFilter)) &&
         card.dataset.search.includes(searchTerm);
       card.hidden = !matches;
       if (matches) visible += 1;
@@ -1056,13 +1057,26 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const availableMainGroups = MAIN_MUSCLE_GROUPS.filter((mainGroup) =>
       availableExercises.some((exercise) => muscleGroupBelongsTo(exercise.muscleGroup, mainGroup))
     );
+    const isAvailableSubset = (subset) => availableExercises.some((exercise) => exercise.muscleGroup === subset);
+    if (libraryMuscleFilter !== "all" && !availableMainGroups.includes(libraryMuscleFilter) && !isAvailableSubset(libraryMuscleFilter)) {
+      libraryMuscleFilter = "all";
+    }
     const muscleContainer = document.querySelector('[aria-label="Filter exercises by muscle group"]');
     if (muscleContainer) {
-      muscleContainer.innerHTML = ['all', ...availableMainGroups].map((mainGroup) => {
-        const subgroups = MUSCLE_GROUPS[mainGroup];
-        const label = subgroups.length === 1 ? mainGroup : `${mainGroup} (${subgroups.join(", ")})`;
-        return `<button data-library-muscle="${esc(mainGroup)}" aria-pressed="${libraryMuscleFilter === mainGroup}">${esc(label)}</button>`;
+      const partButtons = ['all', ...availableMainGroups].map((part) => {
+        const label = part === 'all' ? 'All muscle groups' : part;
+        return `<button data-library-muscle="${esc(part)}" aria-pressed="${libraryMuscleFilter === part}">${esc(label)}</button>`;
       }).join("");
+      const activePart = MUSCLE_GROUPS[libraryMuscleFilter]
+        ? libraryMuscleFilter
+        : MAIN_MUSCLE_GROUPS.find((part) => MUSCLE_GROUPS[part].includes(libraryMuscleFilter)) || "";
+      const availableSubsets = activePart ? MUSCLE_GROUPS[activePart].filter(isAvailableSubset) : [];
+      const subsetRow = availableSubsets.length > 1
+        ? `<div class="library-subset-filters" role="group" aria-label="Narrow ${esc(activePart)} exercises by muscle">` +
+          availableSubsets.map((subset) => `<button data-library-muscle="${esc(subset)}" aria-pressed="${libraryMuscleFilter === subset}">${esc(MUSCLE_GROUP_LABELS[subset] || subset)}</button>`).join("") +
+          `</div>`
+        : "";
+      muscleContainer.innerHTML = partButtons + subsetRow;
       muscleContainer.querySelectorAll("button").forEach((button) => {
         const selected = button.dataset.libraryMuscle === libraryMuscleFilter;
         button.classList.toggle("selected", selected);
@@ -1458,7 +1472,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       showToast("Keep at least one exercise in this schedule.");
       return;
     }
-    const exerciseMetrics = Object.fromEntries(exerciseRows.map((row) => {
+    const metricsByExercise = Object.fromEntries(exerciseRows.map((row) => {
       const metric = {};
       row.querySelectorAll("[data-routine-metric]").forEach((input) => {
         metric[input.dataset.routineMetric] = input.value === "" ? null : Number(input.value);
@@ -1470,7 +1484,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     routine.sessionMinutes = boundedMetric(form.elements.sessionMinutes.value, 240) || 30;
     routine.weightUnit = form.elements.weightUnit.value === "lb" ? "lb" : "kg";
     routine.exerciseIds = exerciseIds;
-    routine.exerciseMetrics = sanitizeExerciseMetrics(exerciseMetrics);
+    routine.exerciseMetrics = sanitizeExerciseMetrics(metricsByExercise);
     if (state.activeRoutineId === routine.id) applyRoutineTemplate(routine);
     else {
       saveState();
@@ -2380,12 +2394,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
     if (target.dataset.libraryMuscle !== undefined) {
       libraryMuscleFilter = target.dataset.libraryMuscle;
-      applyLibrarySearch();
-      document.querySelectorAll("[data-library-muscle]").forEach((button) => {
-        const selected = button.dataset.libraryMuscle === libraryMuscleFilter;
-        button.classList.toggle("selected", selected);
-        button.setAttribute("aria-pressed", String(selected));
-      });
+      renderLibrary();
       return;
     }
     if (target.dataset.toggleExercise) {

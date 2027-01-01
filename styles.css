@@ -275,6 +275,9 @@ h1 em { color: var(--orange); font-weight: 400; }
 .library-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .library-filters button { min-height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--body); font-size: 9px; transition: background .2s, color .2s, border-color .2s; }
 .library-filters button:hover, .library-filters button.selected { border-color: var(--line); background: var(--soft); color: var(--green); }
+.library-subset-filters { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; grid-column: 1 / -1; margin-top: 2px; }
+.library-subset-filters button { min-height: 28px; padding: 0 10px; border: 1px dashed var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 8.5px; transition: background .2s, color .2s, border-color .2s; }
+.library-subset-filters button:hover, .library-subset-filters button.selected { border-style: solid; border-color: var(--green); background: var(--soft); color: var(--green); }
 .library-status { display: flex; justify-content: space-between; gap: 12px; margin: 18px 2px 10px; color: var(--muted); font-size: 9px; }
 .library-status span:last-child { color: var(--green); font-weight: 600; text-align: right; }
 .library-video-guide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 15px; padding: 18px; background: var(--soft); }
@@ -1155,6 +1158,8 @@ html[data-theme="dark"] .nav-link.active,
 html[data-theme="dark"] .location-switch button.selected,
 html[data-theme="dark"] .library-filters button:hover,
 html[data-theme="dark"] .library-filters button.selected,
+html[data-theme="dark"] .library-subset-filters button:hover,
+html[data-theme="dark"] .library-subset-filters button.selected,
 html[data-theme="dark"] .button-added,
 html[data-theme="dark"] .training-style-switch button.selected,
 html[data-theme="dark"] .picker-option.selected,
