@@ -106,6 +106,24 @@ test("app.js only uses app-data exports through the appData destructuring", () =
   );
 });
 
+test("v1.34 features are wired into the compiled app", () => {
+  const appSource = readFileSync(fileURLToPath(new URL("../app.js", import.meta.url)), "utf8");
+  // Each user-facing v1.34 feature must stay behind a featureEnabled() gate
+  // and every admin-toggled key must be registered in the defaults list.
+  for (const key of ["unified-plan", "session-names", "post-workout-review"]) {
+    assert.ok(appSource.includes(`"${key}"`), `app.js should register the ${key} feature flag`);
+    assert.ok(appSource.includes(`featureEnabled("${key}")`), `${key} should be gated through featureEnabled()`);
+  }
+  assert.ok(appSource.includes("function sessionLabel("), "sessionLabel helper should exist");
+  assert.ok(appSource.includes("sanitizeSessionNames"), "session names should be sanitized on load");
+  assert.ok(appSource.includes("data-quick-went-well"), "reflection fields should be rendered");
+  assert.ok(appSource.includes("data-admin-set-flag-toggle"), "user-set flag toggles should be rendered");
+  assert.ok(appSource.includes("data-admin-flag-audience"), "feature cards should offer an audience picker");
+  const indexHtml = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
+  assert.ok(indexHtml.includes('id="plan-controls-slot"'), "unified plan slot should exist in the page");
+  assert.ok(indexHtml.includes('id="session-name-config"'), "session name config should exist in the page");
+});
+
 test("the scanner keeps code inside template placeholders visible", () => {
   const sample = "const a = `text ${MAIN_MUSCLE_GROUPS} more`; const s = \"`not a template\";";
   const masked = maskNonCode(sample);

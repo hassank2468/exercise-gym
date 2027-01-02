@@ -35,6 +35,11 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   let adminControlsError = "";
   const featureFlags = new Map();
   const featureOverrides = new Map();
+  const overrideEmails = new Map();
+  let userSets = [];
+  const setFlags = new Map();
+  const mySetIds = new Set();
+  const setMembersCache = new Map();
   let curatedLinks = [];
   let feedbackTotal = 0;
   const systemThemeQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -137,6 +142,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       target: 3, goal: "feel", customGoal: "", workouts: [],
       addedExerciseIds: [], dismissedAddOnIds: [], excludedExerciseIds: [],
       exerciseMetrics: {}, routineTemplates: [], activeRoutineId: null, plannedSessions: [],
+      sessionNames: { A: "", B: "" },
       experienceLevel: "beginner", trainingLocation: "gym", trainingStyle: "strength", displayName: "", age: null, weight: null, weightUnit: "kg", healthConsiderations: []
     };
     state.addedExerciseIds = getSuggestedOptionalAddOns(state.experienceLevel, state.trainingLocation, state.trainingStyle);
@@ -156,6 +162,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       exerciseMetrics: sanitizeExerciseMetrics(saved.exerciseMetrics),
       routineTemplates: Array.isArray(saved.routineTemplates) ? saved.routineTemplates.map(sanitizeRoutineTemplate).filter(Boolean).slice(0, 20) : [],
       plannedSessions: sanitizePlannedSessions(saved.plannedSessions),
+      sessionNames: sanitizeSessionNames(saved.sessionNames),
       activeRoutineId: null,
       trainingLocation: saved.trainingLocation === "home" ? "home" : "gym",
       experienceLevel: saved.experienceLevel !== undefined ? sanitizeExperienceLevel(saved.experienceLevel) : "beginner",
@@ -207,6 +214,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return cleaned;
   }
 
+  function sanitizeSessionNames(value) {
+    const source = value && typeof value === "object" ? value : {};
+    const clean = (entry) => typeof entry === "string" ? entry.trim().slice(0, 40) : "";
+    return { A: clean(source.A), B: clean(source.B) };
+  }
+
   function sanitizeWorkout(workout) {
     if (!workout || typeof workout !== "object" || typeof workout.date !== "string" ||
       !Number.isFinite(Date.parse(workout.date)) || !["A", "B"].includes(workout.session) ||
@@ -219,6 +232,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       minutes: Math.max(0, Math.min(1440, Number(workout.minutes) || 0)),
       weightUnit: workout.weightUnit === "lb" ? "lb" : "kg",
       notes: typeof workout.notes === "string" ? workout.notes.slice(0, 500) : "",
+      feel: ["easy", "ok", "challenging", "sore"].includes(workout.feel) ? workout.feel : "",
+      wentWell: typeof workout.wentWell === "string" ? workout.wentWell.slice(0, 300) : "",
+      improve: typeof workout.improve === "string" ? workout.improve.slice(0, 300) : "",
       completedSets: Math.max(0, Number(workout.completedSets) || 0),
       exercises: workout.exercises.filter((exercise) => exercise && typeof exercise.name === "string" && Array.isArray(exercise.sets)).map((exercise) => ({
         name: exercise.name.slice(0, 100),
@@ -697,33 +713,68 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
      or for individual pilot members. Flags default to enabled so the app is
      never reduced while the controls database is unavailable. */
   const ADMIN_FEATURE_DEFAULTS = [
-    { key: "exercise-library", label: "Exercise library", description: "Library page with demos, filters and muscle guidance", group: "Pages" },
-    { key: "feedback-board", label: "Feedback board", description: "Community feedback board", group: "Pages" },
-    { key: "bodyweight-style", label: "Bodyweight style", description: "Bodyweight training style option", group: "Training styles" },
-    { key: "boxercise-style", label: "Boxercise style", description: "Boxercise training style option", group: "Training styles" },
-    { key: "animated-demos", label: "Animated movement demos", description: "SVG demonstrations of machines, free weights and bodyweight movements", group: "Session tools" },
-    { key: "rest-timer", label: "Rest timer", description: "Rest timer with set durations during a session", group: "Session tools" },
-    { key: "saved-schedules", label: "Saved schedules", description: "Members can create and switch between named workout schedules", group: "Session tools" },
-    { key: "planner-dates", label: "Planner date stamps", description: "Show calendar dates on planned sessions in the plan-ahead planner", group: "Planning" },
-    { key: "planner-notes", label: "Planner notes", description: "Members can attach a note to a planned session", group: "Planning" },
-    { key: "planner-quick-log", label: "Planner quick log", description: "Start a planned session and log it straight from the planner", group: "Planning" },
-    { key: "youtube-demos", label: "YouTube demos", description: "Demonstration search links on exercise cards", group: "Content" },
-    { key: "featured-videos", label: "Featured videos", description: "Curated video guides in the exercise library", group: "Content" },
-    { key: "weather-widget", label: "Weather card", description: "Local weather summary on the dashboard", group: "Content" },
-    { key: "goals-focus", label: "Goals", description: "Personal goal card and goal-focused stats", group: "Tracking" },
-    { key: "themes", label: "Theme choice", description: "Members can switch appearance themes in settings", group: "Personalisation" },
+    { key: "exercise-library", label: "Exercise library", description: "Library page with demos, filters and muscle guidance", offNote: "Members lose the full exercise library page; sessions still work.", group: "Pages" },
+    { key: "feedback-board", label: "Feedback board", description: "Community feedback board", offNote: "Members cannot read or post feedback until it is back on.", group: "Pages" },
+    { key: "bodyweight-style", label: "Bodyweight style", description: "Bodyweight training style option", offNote: "The bodyweight option disappears from training style choice.", group: "Training styles" },
+    { key: "boxercise-style", label: "Boxercise style", description: "Boxercise training style option", offNote: "The boxercise option disappears from training style choice.", group: "Training styles" },
+    { key: "animated-demos", label: "Animated movement demos", description: "SVG demonstrations of machines, free weights and bodyweight movements", offNote: "Exercise cards show static guidance instead of moving demonstrations.", group: "Session tools" },
+    { key: "rest-timer", label: "Rest timer", description: "Rest timer with set durations during a session", offNote: "The in-session rest timer is hidden; members rest by feel.", group: "Session tools" },
+    { key: "saved-schedules", label: "Saved schedules", description: "Members can create and switch between named workout schedules", offNote: "Members keep one routine; saved schedule templates are hidden.", group: "Session tools" },
+    { key: "post-workout-review", label: "Post-workout reflection", description: "After each session members can note how it felt, what went well and what to improve", offNote: "The after-workout reflection fields are skipped; metrics-only logging remains.", group: "Session tools" },
+    { key: "unified-plan", label: "Plan-ahead unified view", description: "Plan Ahead becomes the single planning hub with dates, notes and quick logging", offNote: "The classic weekly plan layout is shown instead of the unified hub.", group: "Planning" },
+    { key: "session-names", label: "Session names", description: "Members can rename their two weekly sessions with clearer names", offNote: "Sessions keep the default Session A / Session B labels.", group: "Planning" },
+    { key: "planner-dates", label: "Planner date stamps", description: "Show calendar dates on planned sessions in the plan-ahead planner", offNote: "Planned sessions show weekdays without calendar dates.", group: "Planning" },
+    { key: "planner-notes", label: "Planner notes", description: "Members can attach a note to a planned session", offNote: "The note field on planned sessions is hidden.", group: "Planning" },
+    { key: "planner-quick-log", label: "Planner quick log", description: "Start a planned session and log it straight from the planner", offNote: "The one-tap log button on planned sessions is hidden.", group: "Planning" },
+    { key: "youtube-demos", label: "YouTube demos", description: "Demonstration search links on exercise cards", offNote: "Exercise cards lose their demonstration video links.", group: "Content" },
+    { key: "featured-videos", label: "Featured videos", description: "Curated video guides in the exercise library", offNote: "Curated video guides are hidden from the library.", group: "Content" },
+    { key: "weather-widget", label: "Weather card", description: "Local weather summary on the dashboard", offNote: "The weather card is removed from the dashboard.", group: "Content" },
+    { key: "goals-focus", label: "Goals", description: "Personal goal card and goal-focused stats", offNote: "The goal card and goal-focused stats are hidden.", group: "Tracking" },
+    { key: "themes", label: "Theme choice", description: "Members can switch appearance themes in settings", offNote: "Members keep the device appearance; theme picker is hidden.", group: "Personalisation" },
   ];
   const ADMIN_FEATURE_GROUPS = ["Pages", "Training styles", "Session tools", "Planning", "Content", "Tracking", "Personalisation"];
+  const ADMIN_FEATURE_KEYS = new Set(ADMIN_FEATURE_DEFAULTS.map((entry) => entry.key));
   const STYLE_FEATURE_FLAGS = { bodyweight: "bodyweight-style", boxercise: "boxercise-style" };
 
   function featureOverrideId(userId, key) {
     return `${key}|${userId || ""}`;
   }
 
+  function setFlagMapKey(key, setId) {
+    return `${key}|${setId}`;
+  }
+
+  function effectiveSetIds() {
+    const ids = new Set(mySetIds);
+    if (isFeedbackAdmin()) {
+      for (const set of userSets) {
+        if (set.membership_mode === "all_admins") ids.add(set.id);
+      }
+    }
+    return ids;
+  }
+
+  function bestSetSetting(key) {
+    let best = null;
+    const ids = effectiveSetIds();
+    for (const [mapKey, entry] of setFlags) {
+      if (!mapKey.startsWith(`${key}|`)) continue;
+      if (!ids.has(mapKey.slice(key.length + 1))) continue;
+      if (!best || String(entry.updated_at || "") > String(best.updated_at || "")) best = entry;
+    }
+    return best;
+  }
+
+  // Resolution order: individual member override, then the most recently
+  // changed user-set flag the member belongs to, then the global flag.
+  // Fail open when no configuration has loaded.
   function featureEnabled(key) {
     const override = currentUser ? featureOverrides.get(featureOverrideId(currentUser.id, key)) : undefined;
-    if (typeof override === "boolean") return override;
-    return featureFlags.has(key) ? featureFlags.get(key) : true;
+    if (override) return override.enabled === true;
+    const setSetting = bestSetSetting(key);
+    if (setSetting) return setSetting.enabled === true;
+    const flag = featureFlags.get(key);
+    return flag ? flag.enabled === true : true;
   }
 
   function curatedLinkFor(exercise) {
@@ -734,16 +785,28 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     if (!adminRepository || (adminControlsLoaded && !force)) return;
     adminControlsError = "";
     try {
-      const [flags, overrides, links] = await Promise.all([
+      const [flags, overrides, sets, setFlagRows, memberships, links] = await Promise.all([
         adminRepository.listFeatureFlags(),
         adminRepository.listFeatureOverrides(),
+        adminRepository.listUserSets(),
+        adminRepository.listSetFlags(),
+        currentUser ? adminRepository.listMySetIds(currentUser.id) : Promise.resolve({ data: [] }),
         adminRepository.listCuratedLinks(),
       ]);
       if (flags.error) throw flags.error;
       featureFlags.clear();
-      for (const row of flags.data || []) featureFlags.set(row.feature_key, Boolean(row.enabled));
+      for (const row of flags.data || []) featureFlags.set(row.feature_key, { enabled: Boolean(row.enabled), updated_at: row.updated_at });
       featureOverrides.clear();
-      for (const row of overrides.data || []) featureOverrides.set(featureOverrideId(row.user_id, row.feature_key), Boolean(row.enabled));
+      for (const row of overrides.data || []) featureOverrides.set(featureOverrideId(row.user_id, row.feature_key), { enabled: Boolean(row.enabled), updated_at: row.updated_at });
+      // User-set tables may not exist yet if the migration has not run;
+      // treat that as "no set configuration" instead of failing everything.
+      userSets = sets.error ? [] : (sets.data || []);
+      setFlags.clear();
+      for (const row of (setFlagRows.error ? [] : setFlagRows.data || [])) {
+        if (ADMIN_FEATURE_KEYS.has(row.feature_key)) setFlags.set(setFlagMapKey(row.feature_key, row.set_id), { enabled: Boolean(row.enabled), updated_at: row.updated_at });
+      }
+      mySetIds.clear();
+      for (const row of (memberships.error ? [] : memberships.data || [])) mySetIds.add(row.set_id);
       curatedLinks = links.error ? [] : (links.data || []);
       adminControlsLoaded = true;
     } catch (error) {
@@ -751,6 +814,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       adminControlsError = error && error.message ? error.message : "The feature controls are unavailable.";
       featureFlags.clear();
       featureOverrides.clear();
+      setFlags.clear();
+      mySetIds.clear();
+      userSets = [];
       curatedLinks = [];
     }
     const styleFlag = STYLE_FEATURE_FLAGS[state.trainingStyle];
@@ -787,6 +853,25 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const activeView = document.querySelector(".view.active");
     if (activeView && activeView.id === "library-view" && !libraryVisible) showView("dashboard");
     else if (activeView && activeView.id === "feedback-view" && !feedbackVisible) showView("dashboard");
+    // Unified plan: fold the weekly-target controls into the Plan Ahead card
+    // and retire the separate schedule list; restoring moves them back.
+    const unifiedPlan = featureEnabled("unified-plan");
+    const planControls = document.querySelector(".plan-controls");
+    const planSlot = document.getElementById("plan-controls-slot");
+    if (planControls && planSlot) {
+      if (unifiedPlan) {
+        if (planControls.parentElement !== planSlot) planSlot.append(planControls);
+        planSlot.hidden = false;
+      } else if (planControls.parentElement === planSlot) {
+        const planLayout = document.querySelector(".plan-layout");
+        if (planLayout) planLayout.before(planControls);
+        planSlot.hidden = true;
+      }
+    }
+    const scheduleList = document.getElementById("schedule-list");
+    if (scheduleList) scheduleList.hidden = unifiedPlan;
+    const sessionNameConfig = document.getElementById("session-name-config");
+    if (sessionNameConfig) sessionNameConfig.hidden = !featureEnabled("session-names");
   }
 
   async function runAdminAction(action) {
@@ -805,12 +890,43 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const known = new Set(ADMIN_FEATURE_DEFAULTS.map((entry) => entry.key));
     const rows = ADMIN_FEATURE_DEFAULTS.map((entry) => ({
       ...entry,
-      enabled: featureFlags.has(entry.key) ? featureFlags.get(entry.key) : true,
+      enabled: featureFlags.has(entry.key) ? featureFlags.get(entry.key).enabled === true : true,
     }));
-    for (const [key, enabled] of featureFlags) {
-      if (!known.has(key)) rows.push({ key, label: key, description: "", group: "Other", enabled });
+    for (const [key, flag] of featureFlags) {
+      if (!known.has(key)) rows.push({ key, label: key, description: "", offNote: "", group: "Other", enabled: flag.enabled === true });
     }
     return rows;
+  }
+
+  function userSetName(setId) {
+    const set = userSets.find((entry) => entry.id === setId);
+    return set ? set.name : null;
+  }
+
+  function adminRecentChanges() {
+    const entries = [];
+    for (const [key, flag] of featureFlags) {
+      entries.push({ at: flag.updated_at, text: `${key}`, scope: "Everyone", enabled: flag.enabled === true });
+    }
+    for (const [id, override] of featureOverrides) {
+      const separator = id.lastIndexOf("|");
+      const key = id.slice(0, separator);
+      const userId = id.slice(separator + 1);
+      const member = overrideEmails.get(id) || `member ${userId.slice(0, 8)}…`;
+      entries.push({ at: override.updated_at, text: key, scope: member, enabled: override.enabled === true });
+    }
+    for (const [mapKey, entry] of setFlags) {
+      const separator = mapKey.lastIndexOf("|");
+      const key = mapKey.slice(0, separator);
+      const setId = mapKey.slice(separator + 1);
+      entries.push({ at: entry.updated_at, text: key, scope: userSetName(setId) || "a user set", enabled: entry.enabled === true });
+    }
+    return entries
+      .filter((entry) => entry.at)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .slice(0, 8)
+      .map((entry) => `<div class="admin-flag-row"><div><strong>${esc(entry.text)}</strong> → ${entry.enabled ? "on" : "off"}<br><small>for ${esc(entry.scope)} · ${esc(formatTimestamp(entry.at))}</small></div></div>`)
+      .join("") || "<p class=\"admin-help\">No changes recorded yet.</p>";
   }
 
   function adminFlagGroups() {
@@ -856,6 +972,107 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       <p class="admin-help">Member progress, feedback and plans are stored in the database and are untouched by a rollback.</p>`;
   }
 
+  const adminAudience = new Map();
+  const adminSetMembersOpen = new Set();
+
+  function adminSectionMarkup(eyebrow, title, body, open = false) {
+    return `<details class="card admin-section admin-details"${open ? " open" : ""}>
+      <summary><span class="admin-summary-inner"><span class="eyebrow">${esc(eyebrow)}</span><strong>${esc(title)}</strong></span></summary>
+      <div class="admin-section-body">${body}</div>
+    </details>`;
+  }
+
+  function adminFlagCardMarkup(entry) {
+    const audience = adminAudience.get(entry.key) || "everyone";
+    const audienceOptions = [
+      `<option value="everyone"${audience === "everyone" ? " selected" : ""}>Everyone</option>`,
+      ...userSets.map((set) => `<option value="set:${esc(set.id)}"${audience === `set:${set.id}` ? " selected" : ""}>${esc(set.name)}</option>`),
+      `<option value="members"${audience === "members" ? " selected" : ""}>Specific members…</option>`,
+    ].join("");
+    let controlMarkup = "";
+    let hint = "";
+    if (audience === "everyone") {
+      controlMarkup = `<button class="button ${entry.enabled ? "button-dark" : "button-outline"}" type="button" data-admin-flag-toggle="${esc(entry.key)}" aria-pressed="${entry.enabled}">${entry.enabled ? "Enabled" : "Disabled"}</button>`;
+      hint = "Applies to everyone";
+    } else if (audience.startsWith("set:")) {
+      const setId = audience.slice(4);
+      const setName = userSetName(setId) || "this set";
+      const setSetting = setFlags.get(setFlagMapKey(entry.key, setId));
+      const effective = setSetting ? setSetting.enabled === true : entry.enabled;
+      controlMarkup = `<div class="admin-row-actions"><button class="button ${effective ? "button-dark" : "button-outline"}" type="button" data-admin-set-flag-toggle="${esc(entry.key)}|${esc(setId)}" aria-pressed="${effective}">${effective ? "Enabled" : "Disabled"}</button>${setSetting ? `<button class="text-button" type="button" data-admin-set-flag-clear="${esc(entry.key)}|${esc(setId)}">Back to Everyone</button>` : ""}</div>`;
+      hint = setSetting ? `${setName} has its own setting` : `${setName} currently follows Everyone`;
+    } else {
+      const memberCount = [...featureOverrides.keys()].filter((id) => id.startsWith(`${entry.key}|`)).length;
+      controlMarkup = `<span class="admin-pill">${memberCount ? `${memberCount} member setting${memberCount === 1 ? "" : "s"}` : "No member settings"}</span>`;
+      hint = "Choose settings for individual members below";
+    }
+    const memberRows = [...featureOverrides.entries()]
+      .filter(([id]) => id.startsWith(`${entry.key}|`))
+      .map(([id, override]) => {
+        const separator = id.lastIndexOf("|");
+        const userId = id.slice(separator + 1);
+        const member = overrideEmails.get(id) || `member ${userId.slice(0, 8)}…`;
+        return `<div class="admin-flag-row"><div><strong>${esc(member)}</strong></div><div class="admin-row-actions"><span class="admin-pill">${override.enabled === true ? "On" : "Off"}</span><button class="text-button" type="button" data-admin-override-delete="${esc(id)}">Remove</button></div></div>`;
+      }).join("");
+    const membersPanel = audience === "members" ? `
+      <div class="admin-member-panel">
+        ${memberRows || "<p class=\"admin-help\">This feature follows Everyone for all members. Add a member setting below.</p>"}
+        <div class="admin-form admin-form-inline">
+          <label>Member email<input type="email" data-admin-member-email="${esc(entry.key)}" placeholder="member@example.com" autocomplete="off"></label>
+          <label>Setting<select data-admin-member-enabled="${esc(entry.key)}"><option value="true">Enabled for this member</option><option value="false">Disabled for this member</option></select></label>
+          <button class="button button-dark" type="button" data-admin-member-save="${esc(entry.key)}">Save member setting</button>
+        </div>
+      </div>` : "";
+    return `<div class="admin-flag-card">
+      <div class="admin-flag-card-main">
+        <div><strong>${esc(entry.label)}</strong><br><small>${esc(entry.description || entry.key)}</small>${entry.offNote ? `<small class="admin-flag-off">When off: ${esc(entry.offNote)}</small>` : ""}</div>
+        ${controlMarkup}
+      </div>
+      <div class="admin-flag-card-audience">
+        <label>Applies to <select data-admin-flag-audience="${esc(entry.key)}">${audienceOptions}</select></label>
+        <small class="admin-help">${esc(hint)}</small>
+      </div>
+      ${membersPanel}
+    </div>`;
+  }
+
+  function adminUserSetsMarkup() {
+    const setRows = userSets.map((set) => {
+      const membersOpen = adminSetMembersOpen.has(set.id);
+      const cached = setMembersCache.get(set.id);
+      const memberRows = cached === undefined ? "" : cached === null
+        ? "<p class=\"admin-help\">Loading members…</p>"
+        : cached.length
+          ? cached.map((member) => `
+            <div class="admin-flag-row">
+              <div><strong>${esc(member.member_email)}</strong></div>
+              <div class="admin-row-actions">${set.membership_mode === "manual" ? `<button class="text-button" type="button" data-admin-member-remove="${esc(set.id)}|${esc(member.member_id)}">Remove</button>` : "<span class=\"admin-pill\">Automatic</span>"}</div>
+            </div>`).join("")
+          : "<p class=\"admin-help\">No members yet. Add one by email below.</p>";
+      return `<div class="admin-flag-card">
+        <div class="admin-flag-card-main">
+          <div><strong>${esc(set.name)}</strong><br><small>${esc(set.description || (set.membership_mode === "all_admins" ? "Every administrator joins automatically" : "Members join by email"))}</small></div>
+          <div class="admin-row-actions">
+            <button class="text-button" type="button" data-admin-set-members="${esc(set.id)}" aria-expanded="${membersOpen}">${membersOpen ? "Hide members" : "Members"}</button>
+            <button class="text-button admin-danger" type="button" data-admin-set-delete="${esc(set.id)}" data-confirm="0">Delete set</button>
+          </div>
+        </div>
+        ${membersOpen ? `<div class="admin-member-panel">${memberRows}
+          ${set.membership_mode === "manual" ? `<div class="admin-form admin-form-inline">
+            <label>Add by email<input type="email" data-admin-add-email="${esc(set.id)}" placeholder="member@example.com" autocomplete="off"></label>
+            <button class="button button-dark" type="button" data-admin-member-add="${esc(set.id)}">Add member</button>
+          </div>` : ""}
+        </div>` : ""}
+      </div>`;
+    }).join("");
+    return `${setRows || "<p class=\"admin-help\">No user sets yet. Create one below.</p>"}
+      <div class="admin-form">
+        <label>Set name<input id="admin-set-name" type="text" maxlength="60" placeholder="Pilot users" autocomplete="off"></label>
+        <label>Description<input id="admin-set-description" type="text" maxlength="200" placeholder="Members testing new features first" autocomplete="off"></label>
+        <button class="button button-dark" type="button" id="admin-set-save">Create user set</button>
+      </div>`;
+  }
+
   function renderAdmin() {
     const content = document.getElementById("admin-content");
     const connection = document.getElementById("admin-connection");
@@ -871,24 +1088,30 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         ? `Feature controls are not connected yet (${adminControlsError}). Everything stays enabled meanwhile — apply the admin_feature_controls migration, then refresh.`
         : adminControlsLoaded ? "Connected to the feature controls database." : "Checking feature controls…";
     }
-    const flagRows = adminFlagGroups().map(({ group, rows }) => `
+    const flagCards = adminFlagGroups().map(({ group, rows }) => `
       <p class="eyebrow admin-flag-group">${esc(group)}</p>
-      ${rows.map((entry) => `
-      <div class="admin-flag-row">
-        <div><strong>${esc(entry.label)}</strong><br><small>${esc(entry.description || entry.key)}</small></div>
-        <button class="button ${entry.enabled ? "button-dark" : "button-outline"}" type="button" data-admin-flag-toggle="${esc(entry.key)}" aria-pressed="${entry.enabled}">${entry.enabled ? "Enabled" : "Disabled"}</button>
-      </div>`).join("")}`).join("");
-    const overrideRows = [...featureOverrides.entries()].map(([id, enabled]) => {
-      const separator = id.lastIndexOf("|");
-      const key = id.slice(0, separator);
-      const userId = id.slice(separator + 1);
-      return `<div class="admin-flag-row"><div><strong>${esc(key)}</strong><br><small>Pilot member ${esc(userId.slice(0, 8))}…</small></div><div class="admin-row-actions"><span class="admin-pill">${enabled ? "On" : "Off"}</span><button class="text-button" type="button" data-admin-override-delete="${esc(id)}">Remove</button></div></div>`;
-    }).join("");
+      <div class="admin-rows">${rows.map(adminFlagCardMarkup).join("")}</div>`).join("");
+    const recentChanges = adminRecentChanges();
+    const setsMarkup = adminUserSetsMarkup();
+    const administrationMarkup = `
+      <p class="admin-help">Administrators are configured in the database, not in the app. To add or remove one, run this SQL in the Supabase SQL editor with the member's email:</p>
+      <pre class="admin-sql"><code>update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"feedback_admin": true}'::jsonb
+where email = 'member@example.com';</code></pre>
+      <p class="admin-help">Use <code>false</code> instead of <code>true</code> to remove admin access. The member must sign out and sign back in for the change to take effect. User IDs and emails are listed under Supabase → Authentication → Users.</p>`;
     const linkRows = curatedLinks.map((link) => `
       <div class="admin-flag-row">
         <div><strong>${esc(link.label || link.url)}</strong><br><small>${esc(link.section)} · <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">open link ↗</a></small></div>
         <button class="text-button" type="button" data-admin-link-delete="${esc(link.id)}">Remove</button>
       </div>`).join("");
+    const linkForm = `
+      <div class="admin-form">
+        <label>Section<input id="admin-link-section" type="text" placeholder="exercise:lat-pulldown" autocomplete="off"></label>
+        <label>YouTube URL<input id="admin-link-url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
+        <label>Label<input id="admin-link-label" type="text" maxlength="120" placeholder="Instructor demo — lat pulldown" autocomplete="off"></label>
+        <label>Sort order<input id="admin-link-sort" type="number" min="0" max="999" value="0"></label>
+        <button class="button button-dark" type="button" id="admin-link-save">Add link</button>
+      </div>`;
     const deployRunRows = deployRuns && deployRuns.length
       ? deployRuns.map((run) => `
         <div class="admin-flag-row">
@@ -897,56 +1120,37 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         </div>`).join("")
       : `<p class="admin-help">${esc(deployRunsError ? `Deploy history could not be loaded (${deployRunsError}).` : "Loading recent deploy runs…")}</p>`;
     const rollbackOptions = RELEASE_HISTORY.map((release, index) => `<option value="${esc(release.version)}"${index === 0 ? " selected" : ""}>v${esc(release.version)} — ${esc(release.title)}${index === 0 ? " (live)" : ""}</option>`).join("");
-    content.innerHTML = `
-      <article class="card admin-section">
-        <div class="card-heading"><div><p class="eyebrow">FEATURE FLAGS</p><h2>What every member sees</h2></div></div>
-        <p class="admin-help">Switch a feature off for everyone, or use a pilot override below to test it with selected members first. Turning a feature off never deletes member data.</p>
-        <div class="admin-rows">${flagRows || "<p>No flags found.</p>"}</div>
-      </article>
-      <article class="card admin-section">
-        <div class="card-heading"><div><p class="eyebrow">PILOT OVERRIDES</p><h2>Limited releases</h2></div></div>
-        <p class="admin-help">Give one signed-up member a different setting for a single feature. Enter the member's account ID (UUID from Supabase Auth users).</p>
-        <div class="admin-form">
-          <label>Feature<select id="admin-override-feature">${adminFeatureState().map((entry) => `<option value="${esc(entry.key)}">${esc(entry.label)}</option>`).join("")}</select></label>
-          <label>Member account ID<input id="admin-override-user" type="text" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
-          <label>Setting<select id="admin-override-enabled"><option value="true">Enabled for this member</option><option value="false">Disabled for this member</option></select></label>
-          <button class="button button-dark" type="button" id="admin-override-save">Save pilot override</button>
-        </div>
-        <div class="admin-rows">${overrideRows || "<p>No pilot overrides yet.</p>"}</div>
-      </article>
-      <article class="card admin-section">
-        <div class="card-heading"><div><p class="eyebrow">CURATED LINKS</p><h2>Curated demonstrations</h2></div></div>
+    const releasesMarkup = `
+      <div class="admin-subheading"><strong>Recent deploys</strong><button class="button button-outline" type="button" data-admin-refresh-deploys>Refresh</button></div>
+      <div class="admin-rows">${deployRunRows}</div>
+      <p class="eyebrow admin-flag-group">ROLLBACK</p>
+      <ol class="admin-steps">
+        <li>Choose the version to go back to with the selector below.</li>
+        <li>Review the changes you would lose — nothing is deployed until you run the workflow.</li>
+        <li>Open the <a href="https://github.com/hassank2468/exercise-gym/actions/workflows/rollback-pages.yml" target="_blank" rel="noopener noreferrer"><strong>Roll back Pages deploy</strong> workflow ↗</a>.</li>
+        <li>Click <strong>Run workflow</strong> and enter the release tag (for example <code>v1.30</code>), branch or commit SHA as the ref.</li>
+        <li>The chosen version is live in about two minutes with no downtime; refresh the app to confirm.</li>
+      </ol>
+      <div class="admin-form admin-rollback-form">
+        <label>Roll back to<select id="admin-rollback-target">${rollbackOptions}</select></label>
+      </div>
+      <div class="admin-rows" id="admin-rollback-diff">${rollbackDiffMarkup(RELEASE_HISTORY[0].version)}</div>`;
+    content.innerHTML = [
+      adminSectionMarkup("FEATURE FLAGS", "What every member sees", `
+        <p class="admin-help">Switch a feature off for everyone, for a user set, or for specific members. Turning a feature off never deletes member data. Resolution order: a member's own setting wins, then the most recent user-set setting, then Everyone.</p>
+        ${flagCards}
+        <p class="eyebrow admin-flag-group">RECENT CHANGES</p>
+        <div class="admin-rows">${recentChanges}</div>`, true),
+      adminSectionMarkup("USER SETS", "Groups of members", `
+        <p class="admin-help">User sets group members so one switch can apply to a pilot group, a club, or everyone who administers the app. Feature cards above can target any set.</p>
+        <div class="admin-rows">${setsMarkup}</div>`),
+      adminSectionMarkup("ADMINISTRATION", "Adding administrators", administrationMarkup),
+      adminSectionMarkup("CURATED LINKS", "Curated demonstrations", `
         <p class="admin-help">Replace the generic YouTube search on an exercise card with a link you have checked. Use the section <code>exercise:&lt;id&gt;</code>, for example <code>exercise:lat-pulldown</code>, to target one exercise.</p>
-        <div class="admin-form">
-          <label>Section<input id="admin-link-section" type="text" placeholder="exercise:lat-pulldown" autocomplete="off"></label>
-          <label>YouTube URL<input id="admin-link-url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
-          <label>Label<input id="admin-link-label" type="text" maxlength="120" placeholder="Instructor demo — lat pulldown" autocomplete="off"></label>
-          <label>Sort order<input id="admin-link-sort" type="number" min="0" max="999" value="0"></label>
-          <button class="button button-dark" type="button" id="admin-link-save">Add link</button>
-        </div>
-        <div class="admin-rows">${linkRows || "<p>No curated links yet.</p>"}</div>
-      </article>
-      <article class="card admin-section">
-        <div class="card-heading">
-          <div><p class="eyebrow">RELEASES &amp; ROLLBACK</p><h2>Recent deploys</h2></div>
-          <button class="button button-outline" type="button" data-admin-refresh-deploys>Refresh</button>
-        </div>
-        <div class="admin-rows">${deployRunRows}</div>
-      </article>
-      <article class="card admin-section">
-        <div class="card-heading"><div><p class="eyebrow">ROLLBACK</p><h2>Re-instate a previous release</h2></div></div>
-        <ol class="admin-steps">
-          <li>Choose the version to go back to with the selector below.</li>
-          <li>Review the changes you would lose — nothing is deployed until you run the workflow.</li>
-          <li>Open the <a href="https://github.com/hassank2468/exercise-gym/actions/workflows/rollback-pages.yml" target="_blank" rel="noopener noreferrer"><strong>Roll back Pages deploy</strong> workflow ↗</a>.</li>
-          <li>Click <strong>Run workflow</strong> and enter the release tag (for example <code>v1.30</code>), branch or commit SHA as the ref.</li>
-          <li>The chosen version is live in about two minutes with no downtime; refresh the app to confirm.</li>
-        </ol>
-        <div class="admin-form admin-rollback-form">
-          <label>Roll back to<select id="admin-rollback-target">${rollbackOptions}</select></label>
-        </div>
-        <div class="admin-rows" id="admin-rollback-diff">${rollbackDiffMarkup(RELEASE_HISTORY[0].version)}</div>
-      </article>`;
+        ${linkForm}
+        <div class="admin-rows">${linkRows || "<p>No curated links yet.</p>"}</div>`),
+      adminSectionMarkup("RELEASES & ROLLBACK", "Versions, deploys and re-installs", releasesMarkup),
+    ].join("");
     const rollbackSelect = document.getElementById("admin-rollback-target");
     if (rollbackSelect) {
       rollbackSelect.addEventListener("change", () => {
@@ -954,6 +1158,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         if (diff) diff.innerHTML = rollbackDiffMarkup(rollbackSelect.value);
       });
     }
+    content.querySelectorAll("[data-admin-flag-audience]").forEach((select) => {
+      select.addEventListener("change", () => {
+        adminAudience.set(select.dataset.adminFlagAudience, select.value);
+        renderAdmin();
+      });
+    });
   }
 
   function renderReleaseNotes() {
@@ -1260,6 +1470,17 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       return { name: "Easy walk · treadmill optional", duration: "5 minutes", details: "Easy pace · flat if using a treadmill", cue: "Choose an easy walk, walk in place, or use a treadmill if you have one. Start flat and keep a pace where you can still talk." };
     }
     return CARDIO[session];
+  }
+
+  function sessionLabel(session) {
+    const custom = state.sessionNames && state.sessionNames[session] ? String(state.sessionNames[session]).trim() : "";
+    if (custom) return custom;
+    if (featureEnabled("session-names")) {
+      const cardio = getCardio(session);
+      if (cardio && /elliptical/i.test(cardio.name)) return "Elliptical session";
+      if (cardio && /treadmill/i.test(cardio.name)) return "Treadmill session";
+    }
+    return `Session ${session}`;
   }
 
   function getWorkoutExercises(location?, style?) {
@@ -1660,7 +1881,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         ? "five bodyweight movements"
         : state.trainingLocation === "home" ? "three bodyweight movements" : "the five core machines";
     document.getElementById("next-day-label").textContent = `NEXT · ${DAY_NAMES[next.day].toUpperCase()}`;
-    document.getElementById("next-session-tag").textContent = `${getTrainingStyleLabel()} · SESSION ${next.session}`;
+    document.getElementById("next-session-tag").textContent = `${getTrainingStyleLabel()} · ${sessionLabel(next.session).toUpperCase()}`;
     document.getElementById("next-title").innerHTML = next.session === "A" ? "Find your<br>starting stride." : "One step at<br>a time.";
     const addOnCount = getWorkoutExercises(location).length - coreExercises.length;
     const addOnText = addOnCount ? ` Plus ${addOnCount} optional ${addOnCount === 1 ? "movement" : "movements"}.` : "";
@@ -1777,8 +1998,10 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       const entries = plannerEntriesForDate(dateKey);
       const sessionButtons = ["A", "B"].map((session) => {
         const active = entries.some((entry) => entry.session === session);
-        return `<button class="planner-session-btn${active ? " active" : ""}" type="button" data-planner-toggle="${esc(dateKey)}" data-planner-session="${session}" aria-pressed="${active}">${session === "A" ? "Session A" : "Session B"}</button>`;
-      }).join("");
+        return `<button class="planner-session-btn${active ? " active" : ""}" type="button" data-planner-toggle="${esc(dateKey)}" data-planner-session="${session}" aria-pressed="${active}">${esc(sessionLabel(session))}</button>`;
+      }).join("") + (featureEnabled("unified-plan")
+        ? `<button class="text-button planner-exercises-btn" type="button" data-plan-day="${dayIndex}">Exercises</button>`
+        : "");
       const entryRows = entries.map((entry) => {
         const logged = isPlannedSessionLogged(entry);
         const status = logged
@@ -1791,7 +2014,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           ? `<button class="text-button planner-log-btn" type="button" data-planner-log="${esc(entry.date)}" data-planner-log-session="${entry.session}">Log this session <span aria-hidden="true">→</span></button>`
           : "";
         return `<div class="planner-entry${logged ? " logged" : ""}">
-          <span class="planner-entry-session">Session ${entry.session}</span>
+          <span class="planner-entry-session">${esc(sessionLabel(entry.session))}</span>
           ${status}${quickLog}
           ${noteMarkup}
           <button class="text-button planner-remove" type="button" data-planner-remove="${esc(entry.id)}" aria-label="Remove planned session ${entry.session} on ${esc(entry.date)}">Remove</button>
@@ -1825,6 +2048,11 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   }
 
   function renderPlan() {
+    const nameInputA = document.getElementById("session-name-a");
+    const nameInputB = document.getElementById("session-name-b");
+    const names = state.sessionNames || { A: "", B: "" };
+    if (nameInputA && document.activeElement !== nameInputA) nameInputA.value = names.A || "";
+    if (nameInputB && document.activeElement !== nameInputB) nameInputB.value = names.B || "";
     document.querySelectorAll("[data-target]").forEach((button) => {
       const selected = Number(button.dataset.target) === state.target;
       button.classList.toggle("selected", selected);
@@ -1862,7 +2090,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           : state.trainingLocation === "home" ? "bodyweight & optional home equipment" : "strength machines";
       return `<button class="schedule-row${planned ? " planned" : ""}${completed ? " done" : ""}${selectedPlanDay === index ? " selected" : ""}" data-plan-day="${index}" aria-pressed="${selectedPlanDay === index}">
         <span class="schedule-day"><span>${DAY_SHORT[index]}</span><strong>${day}</strong></span>
-        <span class="schedule-session"><strong>${planned ? `Session ${session} · ${cardio.name}` : "Rest & recover"}</strong><span>${planned ? `${cardio.duration} warm-up · ${workoutType}` : "Light movement if you feel like it"}</span></span>
+        <span class="schedule-session"><strong>${planned ? `${esc(sessionLabel(session))} · ${esc(cardio.name)}` : "Rest & recover"}</strong><span>${planned ? `${cardio.duration} warm-up · ${workoutType}` : "Light movement if you feel like it"}</span></span>
         <span class="schedule-status">${completed ? "Done ✓" : planned ? "Planned" : "Rest day"}</span>
       </button>`;
     }).join("");
@@ -2028,7 +2256,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const safety = state.trainingStyle === "boxercise"
       ? "<li>Keep punches light and in the air; no contact, bag work, weights, or jumping</li>"
       : "";
-    detail.innerHTML = `<span class="session-tag">${esc(getTrainingStyleLabel())} · SESSION ${session} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${state.trainingStyle === "boxercise" ? "Boxercise & movement" : state.trainingStyle === "bodyweight" ? "Bodyweight training" : `${cardio.name} &amp; strength`}</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li><strong>Core exercises:</strong> ${coreList}</li>${safety}${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start session ${session} <span aria-hidden="true">→</span></button><button class="text-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">☑</span></button></div>`;
+    detail.innerHTML = `<span class="session-tag">${esc(getTrainingStyleLabel())} · ${esc(sessionLabel(session).toUpperCase())} · ${DAY_NAMES[day].toUpperCase()}</span><h2>${state.trainingStyle === "boxercise" ? "Boxercise & movement" : state.trainingStyle === "bodyweight" ? "Bodyweight training" : `${cardio.name} &amp; strength`}</h2><p>${cardio.cue}</p><ul class="detail-list"><li>${warmUp}</li><li>2–3 min of gentle mobility</li><li><strong>Core exercises:</strong> ${coreList}</li>${safety}${addOnLine}<li>~5 min relaxed cool-down stretches</li></ul><div class="session-detail-actions"><button class="button button-dark" data-start-session="${session}">Start ${esc(sessionLabel(session))} <span aria-hidden="true">→</span></button><button class="text-button" data-open-exercise-picker>Choose exercises <span aria-hidden="true">☑</span></button></div>`;
   }
 
   function renderTracking() {
@@ -2066,7 +2294,9 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
           ].filter(Boolean).join(" · ");
           return `<li><strong>${esc(exercise.name)}</strong><span>${exercise.completed ? "Completed" : "Not completed"}${exercise.completed && exercise.sets.length ? ` · ${sets}` : ""}${load}${extras ? ` · ${extras}` : ""}</span></li>`;
         }).join("");
-        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${esc(getTrainingStyleLabel(workout.trainingStyle, workout.location))} · Session ${workout.session} · ${esc(getCardio(workout.session, workout.location, workout.trainingStyle).name)}</strong><small>${formatDateTime(workout.date, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · ${doneExercises}/${workout.exercises.length} exercises · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small><details class="history-exercise-details"><summary>Exercise log</summary><ul>${exerciseDetails}</ul></details></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
+        const feelLabels = { easy: "Felt easy", ok: "About right", challenging: "Challenging", sore: "Very sore" };
+        const reflectionBits = [workout.feel ? feelLabels[workout.feel] : "", workout.wentWell ? `Went well: ${workout.wentWell}` : "", workout.improve ? `Improve: ${workout.improve}` : ""].filter(Boolean);
+        return `<div class="history-row"><span class="history-symbol" aria-hidden="true">${full ? "✓" : "↗"}</span><div><strong>${esc(getTrainingStyleLabel(workout.trainingStyle, workout.location))} · ${esc(sessionLabel(workout.session))} · ${esc(getCardio(workout.session, workout.location, workout.trainingStyle).name)}</strong><small>${formatDateTime(workout.date, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · ${doneExercises}/${workout.exercises.length} exercises · ${doneSets}/${totalSets} sets logged${workout.notes ? ` · ${esc(workout.notes)}` : ""}</small>${reflectionBits.length ? `<small class="history-reflection">${reflectionBits.map((bit) => esc(bit)).join(" · ")}</small>` : ""}<details class="history-exercise-details"><summary>Exercise log</summary><ul>${exerciseDetails}</ul></details></div><span>${Number(workout.minutes) || 0} min</span><button class="history-delete-button" data-delete-workout="${index}" aria-label="Delete session from ${formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" })}">×</button></div>`;
       }).join("");
     }
     renderProgressChart();
@@ -2379,6 +2609,12 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         <form class="quick-log-form" id="quick-workout-log">
           <div class="quick-log-toolbar"><label>Session minutes<input type="number" min="1" max="1440" step="1" inputmode="numeric" data-quick-session-minutes value="${duration}"></label><button class="text-button" type="button" data-mark-all-done>Mark all completed</button></div>
           <div class="quick-log-list">${exerciseRows}</div>
+          ${featureEnabled("post-workout-review") ? `<div class="quick-log-reflection">
+            <p class="eyebrow">REFLECT · OPTIONAL</p>
+            <label>How did that feel?<select data-quick-feel><option value="">Prefer not to say</option><option value="easy">Easy</option><option value="ok">About right</option><option value="challenging">Challenging</option><option value="sore">Very sore</option></select></label>
+            <label>What went well?<textarea data-quick-went-well maxlength="300" rows="2" placeholder="e.g. Leg press felt smooth; finished all sets."></textarea></label>
+            <label>What could you improve next time?<textarea data-quick-improve maxlength="300" rows="2" placeholder="e.g. Rest a little longer between row sets."></textarea></label>
+          </div>` : ""}
           <div class="quick-log-submit"><button class="button button-dark" type="submit">Save session <span aria-hidden="true">✓</span></button></div>
         </form>`;
       content.querySelector("#quick-workout-log").addEventListener("submit", (event) => {
@@ -2562,7 +2798,10 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const elapsedMinutes = Math.max(1, Math.round(((activeWorkout.finishedAt || Date.now()) - activeWorkout.startedAt) / 60000));
     const quickLogMinutes = activeWorkout.mode === "quick-log" ? Number(document.querySelector("[data-quick-session-minutes]")?.value) : null;
     const minutes = Number.isFinite(quickLogMinutes) && quickLogMinutes > 0 ? Math.min(1440, quickLogMinutes) : elapsedMinutes;
-    state.workouts.push({ date: new Date(activeWorkout.finishedAt || Date.now()).toISOString(), session: activeWorkout.session, location: activeWorkout.location, trainingStyle: activeWorkout.trainingStyle, weightUnit: activeWorkout.weightUnit || state.weightUnit, minutes, exercises, completedSets: doneSets });
+    const reflectionFeel = String(document.querySelector("[data-quick-feel]")?.value || "");
+    const reflectionWell = String(document.querySelector("[data-quick-went-well]")?.value || "").trim().slice(0, 300);
+    const reflectionImprove = String(document.querySelector("[data-quick-improve]")?.value || "").trim().slice(0, 300);
+    state.workouts.push({ date: new Date(activeWorkout.finishedAt || Date.now()).toISOString(), session: activeWorkout.session, location: activeWorkout.location, trainingStyle: activeWorkout.trainingStyle, weightUnit: activeWorkout.weightUnit || state.weightUnit, minutes, exercises, completedSets: doneSets, feel: reflectionFeel, wentWell: reflectionWell, improve: reflectionImprove });
     state.workouts = state.workouts.slice(-200);
     activeWorkout = null;
     renderAll();
@@ -2704,7 +2943,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     const workout = state.workouts[index];
     if (!workout) return;
     const date = formatDate(workout.date, { month: "long", day: "numeric", year: "numeric" });
-    if (!window.confirm(`Delete the Session ${workout.session} workout from ${date}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete the ${sessionLabel(workout.session)} workout from ${date}? This cannot be undone.`)) return;
     state.workouts.splice(index, 1);
     renderAll();
     void saveState(true).then((saved) => showToast(saved ? "Workout removed from your history." : "Workout removed here, but the change could not sync."));
@@ -2889,8 +3128,45 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     }
     if (target.dataset.adminFlagToggle) {
       const key = target.dataset.adminFlagToggle;
-      const next = !(featureFlags.has(key) ? featureFlags.get(key) : true);
+      const next = !(featureFlags.has(key) ? featureFlags.get(key).enabled === true : true);
       void runAdminAction(() => adminRepository.saveFeatureFlag({ key, enabled: next }));
+      return;
+    }
+    if (target.dataset.adminSetFlagToggle) {
+      const value = target.dataset.adminSetFlagToggle;
+      const separator = value.lastIndexOf("|");
+      const key = value.slice(0, separator);
+      const setId = value.slice(separator + 1);
+      const setSetting = setFlags.get(setFlagMapKey(key, setId));
+      const effective = setSetting
+        ? setSetting.enabled === true
+        : (featureFlags.has(key) ? featureFlags.get(key).enabled === true : true);
+      void runAdminAction(() => adminRepository.saveSetFlag({ key, setId, enabled: !effective }));
+      return;
+    }
+    if (target.dataset.adminSetFlagClear) {
+      const value = target.dataset.adminSetFlagClear;
+      const separator = value.lastIndexOf("|");
+      void runAdminAction(() => adminRepository.deleteSetFlag({
+        key: value.slice(0, separator),
+        setId: value.slice(separator + 1),
+      }));
+      return;
+    }
+    if (target.dataset.adminMemberSave) {
+      const key = target.dataset.adminMemberSave;
+      const emailInput = document.querySelector(`[data-admin-member-email="${key}"]`);
+      const enabledSelect = document.querySelector(`[data-admin-member-enabled="${key}"]`);
+      void runAdminAction(async () => {
+        const email = String(emailInput ? emailInput.value : "").trim().toLowerCase();
+        const lookup = await adminRepository.findUserIdByEmail(email);
+        if (lookup.error) throw lookup.error;
+        const userId = lookup.data;
+        if (!userId) throw new Error("No signed-up member was found with that email. They need an account first.");
+        const saved = await adminRepository.saveFeatureOverride({ key, userId, enabled: enabledSelect ? enabledSelect.value === "true" : true });
+        if (saved.error) throw saved.error;
+        overrideEmails.set(featureOverrideId(userId, key), email);
+      });
       return;
     }
     if (target.dataset.adminOverrideDelete) {
@@ -2902,15 +3178,70 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       }));
       return;
     }
-    if (target.dataset.adminLinkDelete) {
-      void runAdminAction(() => adminRepository.deleteCuratedLink({ id: target.dataset.adminLinkDelete }));
+    if (target.dataset.adminSetMembers) {
+      const setId = target.dataset.adminSetMembers;
+      if (adminSetMembersOpen.has(setId)) {
+        adminSetMembersOpen.delete(setId);
+      } else {
+        adminSetMembersOpen.add(setId);
+        if (!setMembersCache.has(setId)) {
+          setMembersCache.set(setId, null);
+          void adminRepository.listSetMembers(setId).then((result) => {
+            setMembersCache.set(setId, result.error ? [] : (result.data || []));
+            renderAdmin();
+          });
+        }
+      }
+      renderAdmin();
       return;
     }
-    if (target.id === "admin-override-save") {
-      const key = document.getElementById("admin-override-feature").value;
-      const userId = document.getElementById("admin-override-user").value.trim();
-      const enabled = document.getElementById("admin-override-enabled").value === "true";
-      void runAdminAction(() => adminRepository.saveFeatureOverride({ key, userId, enabled }));
+    if (target.dataset.adminMemberAdd) {
+      const setId = target.dataset.adminMemberAdd;
+      const emailInput = document.querySelector(`[data-admin-add-email="${setId}"]`);
+      void runAdminAction(async () => {
+        const added = await adminRepository.addMemberToSet({ setId, email: String(emailInput ? emailInput.value : "").trim() });
+        if (added.error) throw added.error;
+        const members = await adminRepository.listSetMembers(setId);
+        setMembersCache.set(setId, members.error ? [] : (members.data || []));
+      });
+      return;
+    }
+    if (target.dataset.adminMemberRemove) {
+      const value = target.dataset.adminMemberRemove;
+      const separator = value.lastIndexOf("|");
+      const setId = value.slice(0, separator);
+      void runAdminAction(async () => {
+        const removed = await adminRepository.removeMemberFromSet({ setId, userId: value.slice(separator + 1) });
+        if (removed.error) throw removed.error;
+        const members = await adminRepository.listSetMembers(setId);
+        setMembersCache.set(setId, members.error ? [] : (members.data || []));
+      });
+      return;
+    }
+    if (target.dataset.adminSetDelete) {
+      if (target.dataset.confirm !== "1") {
+        target.dataset.confirm = "1";
+        target.textContent = "Confirm delete";
+        return;
+      }
+      const setId = target.dataset.adminSetDelete;
+      void runAdminAction(async () => {
+        const deleted = await adminRepository.deleteUserSet({ id: setId });
+        if (deleted.error) throw deleted.error;
+        adminSetMembersOpen.delete(setId);
+        setMembersCache.delete(setId);
+      });
+      return;
+    }
+    if (target.id === "admin-set-save") {
+      void runAdminAction(() => adminRepository.saveUserSet({
+        name: document.getElementById("admin-set-name").value,
+        description: document.getElementById("admin-set-description").value,
+      }));
+      return;
+    }
+    if (target.dataset.adminLinkDelete) {
+      void runAdminAction(() => adminRepository.deleteCuratedLink({ id: target.dataset.adminLinkDelete }));
       return;
     }
     if (target.id === "admin-link-save") {
@@ -3368,6 +3699,18 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
   });
   window.addEventListener("online", () => {
     void handleConnectionRestored();
+  });
+  [["session-name-a", "A"], ["session-name-b", "B"]].forEach(([id, session]) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.addEventListener("change", () => {
+      if (!state.sessionNames) state.sessionNames = { A: "", B: "" };
+      state.sessionNames[session] = input.value.trim().slice(0, 40);
+      input.value = state.sessionNames[session];
+      saveState();
+      renderPlan();
+      showToast(state.sessionNames[session] ? "Session name saved." : "Session name cleared — back to the default label.");
+    });
   });
   setAuthenticated(false);
   if (window.navigator.onLine === false) {

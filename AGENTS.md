@@ -27,4 +27,5 @@
 - Run `npm run check` and `npm test` for frontend changes.
 - Keep test coverage focused on introduced behavior and data/security boundaries.
 - The Pages workflow copies the root shell and `src/`; update that artifact step when adding runtime modules.
-- See `docs/architecture.md`, `docs/security.md`, and the project skills in `.github/skills/` for the fuller procedures.
+- Every user-facing feature ships behind a feature flag (global, user set, or individual member); follow `.github/skills/feature-flags/`.
+- See `docs/architecture.md`, `docs/security.md`, and the project skills in `.github/skills/` (exercise content, feature flags, release versioning, Supabase data changes, UX polish) for the fuller procedures.

@@ -1339,3 +1339,73 @@ html[data-theme="dark"] .feedback-expanded-content { border-color: var(--line); 
 
 /* Cross-device ergonomic layer */
 .skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  transform: translateY(-140%);
+  transition: transform .18s ease;
+  visibility: hidden;
+}
+body.authenticated .skip-link,
+.skip-link:focus { visibility: visible; }
+.skip-link:focus { transform: translateY(0); }
+#app-main:focus { outline: none; }
+
+/* v1.34: collapsible admin sections, feature cards, user sets */
+.admin-details summary { list-style: none; cursor: pointer; }
+.admin-details summary::-webkit-details-marker { display: none; }
+.admin-summary-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-summary-inner strong { position: relative; padding-right: 22px; font-size: 13px; }
+.admin-summary-inner strong::after { content: "⌄"; position: absolute; right: 0; top: 50%; transform: translateY(-52%); color: var(--muted); transition: transform .18s ease; }
+.admin-details[open] .admin-summary-inner strong::after { transform: translateY(-48%) rotate(180deg); }
+.admin-summary-inner .eyebrow { margin: 0; }
+.admin-section-body { margin-top: 12px; }
+.admin-flag-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 11px; }
+.admin-flag-card:last-child { border-bottom: 0; }
+.admin-flag-card-main small { display: block; margin-top: 2px; color: var(--muted); font-size: 9.5px; line-height: 1.5; }
+.admin-flag-card-main .admin-flag-off { color: var(--orange); }
+.admin-flag-card-audience { display: grid; gap: 6px; flex: none; min-width: 190px; }
+.admin-flag-card-audience select { font: inherit; font-size: 11px; color: var(--ink, #22301f); padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+.admin-flag-card-audience .admin-help { margin: 0; }
+.admin-member-panel { display: grid; gap: 8px; margin: 10px 0 4px; padding: 12px; background: var(--soft); border-radius: 10px; }
+.admin-form-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.admin-form-inline label { flex: 1 1 180px; display: grid; gap: 4px; font-size: 9.5px; font-weight: 700; color: var(--muted); }
+.admin-form-inline input, .admin-form-inline select { font: inherit; font-size: 11px; font-weight: 400; color: var(--ink, #22301f); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+.admin-form-inline .button { flex: none; font-size: 9.5px; padding: 8px 12px; }
+.admin-subheading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; font-size: 11px; }
+.admin-danger { color: #a4442e; }
+.admin-sql { margin: 0 0 10px; padding: 12px; background: var(--soft); border-radius: 10px; overflow-x: auto; font-size: 10px; line-height: 1.6; }
+.admin-sql code { background: none; padding: 0; }
+
+/* v1.34: post-workout reflection */
+.quick-log-reflection { display: grid; gap: 10px; margin: 14px 0 4px; padding: 14px 15px; background: var(--soft); border-radius: 12px; }
+.quick-log-reflection .eyebrow { margin: 0; }
+.quick-log-reflection label { display: grid; gap: 4px; font-size: 9.5px; font-weight: 700; color: var(--muted); }
+.quick-log-reflection select, .quick-log-reflection textarea { font: inherit; font-size: 12px; font-weight: 400; color: var(--ink); padding: 9px 10px; border: 1px solid #e2e5dc; border-radius: 8px; background: #fffefa; resize: vertical; }
+.history-reflection { display: block; margin-top: 2px; color: var(--green); }
+
+/* v1.34: unified plan + session names */
+.plan-controls-slot { margin-bottom: 18px; }
+.plan-controls-slot .plan-controls { margin: 0; }
+.planner-exercises-btn { flex: none; align-self: center; }
+.session-name-config { display: grid; gap: 6px; margin-bottom: 14px; padding: 14px 15px; background: var(--soft); border-radius: 12px; }
+.session-name-config .eyebrow { margin: 0; }
+.session-name-help { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.session-name-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.session-name-inputs label { display: grid; gap: 4px; font-size: 9.5px; font-weight: 700; color: var(--muted); }
+.session-name-inputs input { font: inherit; font-size: 12px; font-weight: 400; color: var(--ink, #22301f); padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+@media (max-width: 640px) {
+  .admin-flag-card { flex-direction: column; }
+  .admin-flag-card-audience { min-width: 0; width: 100%; }
+  .session-name-inputs { grid-template-columns: 1fr; }
+}

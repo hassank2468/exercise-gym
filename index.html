@@ -237,13 +237,22 @@
               <div>
                 <p class="eyebrow">PLAN AHEAD</p>
                 <h2 id="planner-title">Book your sessions in advance.</h2>
-                <p class="planner-help">Pick Session A or B for any day of the week. Planned sessions remind you what's coming and turn into a quick log when you're done.</p>
+                <p class="planner-help">Book either session for any day of the week. Planned sessions remind you what's coming and turn into a quick log when you're done.</p>
               </div>
               <div class="planner-week-nav">
                 <button class="calendar-nav-button" type="button" data-planner-week="-1" aria-label="Previous week">‹</button>
                 <strong id="planner-week-label"></strong>
                 <button class="calendar-nav-button" type="button" data-planner-week="1" aria-label="Next week">›</button>
                 <button class="text-button" type="button" id="planner-today" data-planner-week-today>Today</button>
+              </div>
+            </div>
+            <div class="plan-controls-slot" id="plan-controls-slot" hidden></div>
+            <div class="session-name-config" id="session-name-config" hidden>
+              <p class="eyebrow">NAME YOUR SESSIONS</p>
+              <p class="session-name-help">Give your two weekly sessions names that make sense to you. They appear across your plan, planner and history.</p>
+              <div class="session-name-inputs">
+                <label>Session 1<input type="text" id="session-name-a" maxlength="40" placeholder="Elliptical session" autocomplete="off"></label>
+                <label>Session 2<input type="text" id="session-name-b" maxlength="40" placeholder="Treadmill session" autocomplete="off"></label>
               </div>
             </div>
             <div class="planner-rows" id="planner-rows"></div>

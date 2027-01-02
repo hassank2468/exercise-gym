@@ -76,6 +76,48 @@ client roles have no execute grant. Until the vault secret exists, inserts
 succeed and the mirror is skipped with a warning. Database tests:
 `supabase/tests/feedback_github_mirror_test.sql`.
 
+## Admins, user sets, and feature flags
+
+Admin status lives in `auth.users.raw_app_meta_data` (`app_metadata`) with
+`"feedback_admin": "true"`, surfaced to the database through the
+`is_app_admin()` helper and RLS. It is never taken from `user_metadata`, which
+members can edit.
+
+**Adding an administrator** (project owners only, SQL editor):
+
+```sql
+update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"feedback_admin":"true"}'::jsonb
+ where email = 'member@example.com';
+```
+
+The new claim only reaches the user's token after they sign out and sign in
+again (or after token refresh), so ask them to re-login. To revoke, set the
+value back to `"false"` and have them re-login.
+
+**User sets** group members (for example pilot users or trainers) so a feature
+flag can be targeted at a set instead of every member or a single person. Sets,
+membership, and per-set flag overrides are managed in the admin console
+("Members and user sets"). A member can belong to several sets.
+
+**Feature flags** resolve in this order for each member:
+
+1. The member's individual override, if set.
+2. Otherwise the flag from the user set whose override changed most recently
+   among the sets the member belongs to.
+3. Otherwise the global flag value.
+4. If flags cannot be loaded (migration not applied, network failure), features
+   fail open to their built-in default so a database problem never blanks the
+   app.
+
+Migrations: `20270102100000_unified_plan_session_names.sql` (seeds the
+`unified-plan` and `session-names` flags) and
+`20270102110000_admin_user_sets.sql` (user sets, per-set flags, per-member
+overrides, and the `post-workout-review` flag). Post-workout reflections are
+stored inside the member's saved workout state JSON, so they need no new
+columns. Apply both with the SQL editor or `supabase db push`; the app
+degrades gracefully until they exist.
+
 ## Release history
 
-Update `src/data/release-history.js` for every app release. Keep entries newest-first, record the source instant as UTC ISO 8601, and derive `APP_VERSION` from the newest entry. Minor versions increment the decimal; major versions increment the integer. User-facing release times are localized at render time and are not deployment timestamps.
+Update `src/data/release-history.ts` for every app release. Keep entries newest-first, record the source instant as UTC ISO 8601, and derive `APP_VERSION` from the newest entry. Minor versions increment the decimal; major versions increment the integer. User-facing release times are localized at render time and are not deployment timestamps.
