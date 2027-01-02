@@ -27,7 +27,7 @@ export function getUserTimeZone() {
   }
 }
 
-function getFormatter(options, timeZone, locale) {
+function getFormatter(options: Intl.DateTimeFormatOptions, timeZone?: string, locale?: string) {
   const resolvedTimeZone = timeZone || "UTC";
   const formatterOptions = { ...options, timeZone: resolvedTimeZone };
   const cacheKey = JSON.stringify([locale || "", formatterOptions]);
@@ -42,15 +42,15 @@ function getFormatter(options, timeZone, locale) {
   return formatter;
 }
 
-export function formatDate(value, options = DEFAULT_DATE_OPTIONS, timeZone = getUserTimeZone(), locale) {
+export function formatDate(value, options: Intl.DateTimeFormatOptions = DEFAULT_DATE_OPTIONS, timeZone = getUserTimeZone(), locale?: string) {
   return getFormatter(options, timeZone, locale).format(value instanceof Date ? value : new Date(value));
 }
 
-export function formatDateTime(value, options = DEFAULT_DATE_TIME_OPTIONS, timeZone = getUserTimeZone(), locale) {
+export function formatDateTime(value, options: Intl.DateTimeFormatOptions = DEFAULT_DATE_TIME_OPTIONS, timeZone = getUserTimeZone(), locale?: string) {
   return getFormatter(options, timeZone, locale).format(value instanceof Date ? value : new Date(value));
 }
 
-export function formatTimestamp(value, timeZone = getUserTimeZone(), locale) {
+export function formatTimestamp(value, timeZone = getUserTimeZone(), locale?: string) {
   return formatDateTime(value, DEFAULT_TIMESTAMP_OPTIONS, timeZone, locale);
 }
 

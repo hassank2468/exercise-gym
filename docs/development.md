@@ -2,19 +2,30 @@
 
 ## Local checks
 
-The app has no install-time dependencies. Run:
+Runtime sources are TypeScript (`app.ts`, `auth.ts`, `src/**/*.ts`). `npm run
+check` type-checks and compiles them to `.js` beside the sources; the browser
+still loads only the compiled `app.js`/`auth.js`/`src/**/*.js`, which are
+gitignored. TypeScript is the single dev dependency. Run:
 
 ```powershell
+npm install
 npm run check
 npm test
+npm run qa
 py -m http.server 4173
 ```
+
+`npm run qa` (`scripts/qa.mjs`) runs the embedded QA gates: technical
+(compilation), functional (the test suite), security (static scans for
+secrets, code-execution vectors, and insecure URLs), and UX compliance
+(accessibility attributes, reduced-motion handling, and date-time routing).
+The Pages workflows run `npm run qa` before building the static site.
 
 Set `config.js` from `config.example.js` only for local auth testing. Keep credentials and local config out of commits; the publishable Supabase key is public, but service-role keys are never safe for the browser.
 
 ## Adding a feature
 
-1. Add pure business data/helpers in the matching `src/` module and keep `app.js` responsible for composition.
+1. Add pure business data/helpers in the matching `src/` module (TypeScript sources) and keep `app.ts` responsible for composition; run `npm run check` to compile before testing.
 2. Add focused tests for validation, rendering, timezone boundaries, or persistence behavior that the feature changes.
 3. If runtime modules are added, confirm `.github/workflows/deploy.yml` copies them.
 4. If the schema changes, add a new migration and database test; do not make Pages deployment apply it.

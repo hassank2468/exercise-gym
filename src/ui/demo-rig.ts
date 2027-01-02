@@ -557,7 +557,7 @@ export function poseAt(kind, t, cycle = 0) {
     pose.neck = [pose.neck[0], pose.neck[1] + lift];
   }
 
-  const machine = {};
+  const machine: Record<string, any> = {};
   const spec = scene.machine;
 
   if (spec && spec.kind === "sled") {
@@ -598,7 +598,7 @@ export function poseAt(kind, t, cycle = 0) {
     return pose[name];
   };
 
-  const person = {
+  const person: Record<string, any> = {
     torso: line(pose.pelvis, pose.neck),
     head: [
       round2(pose.neck[0] + ((pose.neck[0] - pose.pelvis[0]) / Math.max(1, dist(pose.pelvis[0], pose.pelvis[1], pose.neck[0], pose.neck[1]))) * 11.5),
@@ -702,7 +702,7 @@ function buildPerson(pose, bend, machine) {
   const armF = armPoints({ ...pose, wristN: pose.wristF }, bend.armF);
   const legN = legPoints(pose, bend.legN);
   const legF = legPoints({ ...pose, footN: pose.footF }, bend.legF);
-  const person = {
+  const person: Record<string, any> = {
     torso: line(pose.pelvis, pose.neck),
     head: [
       round2(pose.neck[0] + ((pose.neck[0] - pose.pelvis[0]) / Math.max(1, dist(pose.pelvis[0], pose.pelvis[1], pose.neck[0], pose.neck[1]))) * 11.5),
@@ -755,7 +755,7 @@ function mobilityPose(t) {
 
 /* ============================ SVG rendering ============================ */
 
-function lineAttrs(coords, cls, rig, targeted) {
+function lineAttrs(coords, cls, rig, targeted?) {
   const pos = `x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}"`;
   if (cls.startsWith("rig-bar")) return `<line class="${cls}" data-rig="${rig}" ${pos}/>`;
   // Body segments get a darker outline pass underneath the brand-green fill
@@ -1140,6 +1140,18 @@ function applyPose(svg, els, kind, t, cycle) {
 }
 
 class Demo {
+  // TypeScript 7 no longer infers class properties from constructor
+  // assignments; declare them explicitly (erased at emit, no runtime change).
+  svg;
+  kind;
+  els;
+  t;
+  cycle;
+  slow;
+  visible;
+  lastTs;
+  toggle;
+
   constructor(svg) {
     this.svg = svg;
     this.kind = svg.getAttribute("data-demo");
@@ -1239,7 +1251,7 @@ function syncLoop() {
   }
 }
 
-export function initDemoEngine(root) {
+export function initDemoEngine(root?) {
   if (typeof document === "undefined") return;
   const doc = root && root.querySelectorAll ? (root.ownerDocument || document) : document;
   const scope = root && root.querySelectorAll ? root : doc;

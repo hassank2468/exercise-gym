@@ -32,10 +32,12 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
       - name: Run checks
-        run: |
-          npm run check
-          npm test
+        # Technical, functional, security, and UX compliance QA gates. On
+        # pre-migration refs this workflow file itself is the older version.
+        run: npm run qa
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Prepare static site
@@ -48,6 +50,8 @@ jobs:
           mkdir _site
           cp index.html app.js auth.js styles.css _site/
           cp -R src _site/src
+          # Ship only the compiled runtime modules in the public artifact.
+          find _site/src -type f -name '*.ts' -delete
           python - <<'PY'
           import json
           import os

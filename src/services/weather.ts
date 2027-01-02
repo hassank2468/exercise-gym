@@ -95,7 +95,7 @@ export function classifyWeather(weather) {
   };
 }
 
-export async function fetchCurrentWeather(latitude, longitude, fetchImpl) {
+export async function fetchCurrentWeather(latitude, longitude, fetchImpl?) {
   const fetcher = typeof fetchImpl === "function" ? fetchImpl : globalThis.fetch;
   if (typeof fetcher !== "function") throw new Error("Weather lookup is unavailable in this browser.");
   const response = await fetcher(buildWeatherUrl(latitude, longitude), { cache: "no-store" });

@@ -59,7 +59,7 @@ export function createAdminRepository(client) {
       return client.from("admin_feature_flags").select(FLAG_COLUMNS).order("feature_key");
     },
     saveFeatureFlag({ key, enabled, description }) {
-      const row = {
+      const row: Record<string, unknown> = {
         feature_key: requireFeatureKey(key),
         enabled: requireBoolean(enabled),
         updated_at: new Date().toISOString(),

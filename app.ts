@@ -332,7 +332,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return saveQueue;
   }
 
-  function saveState(immediate) {
+  function saveState(immediate?) {
     if (!currentUser || !supabase) return Promise.resolve(false);
     const userId = currentUser.id;
     const snapshot = JSON.parse(JSON.stringify(state));
@@ -579,7 +579,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
         const label = button.textContent.replace("Continue with ", "").replace("↗", "").trim();
         button.disabled = true;
         setAuthStatus(`Opening secure ${label} sign-in…`, false);
-        const options = { redirectTo: getRedirectUrl() };
+        const options: { redirectTo: string; scopes?: string } = { redirectTo: getRedirectUrl() };
         if (provider === "azure") options.scopes = "email";
         try {
           const { error } = await supabase.auth.signInWithOAuth({ provider, options });
@@ -1220,25 +1220,25 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return `<div class="session-safety profile-workout-warning" role="note"><span class="safety-icon" aria-hidden="true">!</span><p><strong>Profile safety reminder.</strong> ${reminders.join(" ")} This app does not diagnose or adapt exercises based on your profile.</p></div>`;
   }
 
-  function getTrainingLocation(style) {
+  function getTrainingLocation(style?) {
     return (style || state.trainingStyle) === "strength" ? state.trainingLocation : "home";
   }
 
-  function getTrainingStyleLabel(style, location) {
+  function getTrainingStyleLabel(style?, location?) {
     const selectedStyle = style || state.trainingStyle;
     if (selectedStyle === "bodyweight") return "Bodyweight";
     if (selectedStyle === "boxercise") return "Boxercise";
     return (location || state.trainingLocation) === "home" ? "Home strength" : "Gym strength";
   }
 
-  function getCoreExercises(location, style) {
+  function getCoreExercises(location?, style?) {
     const selectedStyle = style || state.trainingStyle;
     if (selectedStyle === "bodyweight") return BODYWEIGHT_CORE_EXERCISES;
     if (selectedStyle === "boxercise") return BOXERCISE_CORE_EXERCISES;
     return (location || state.trainingLocation) === "home" ? HOME_CORE_EXERCISES : EXERCISES;
   }
 
-  function getAvailableLibraryExercises(location, style) {
+  function getAvailableLibraryExercises(location?, style?) {
     const selectedStyle = style || state.trainingStyle;
     if (selectedStyle === "bodyweight") return BODYWEIGHT_LIBRARY_EXERCISES;
     if (selectedStyle === "boxercise") return BOXERCISE_LIBRARY_EXERCISES;
@@ -1248,7 +1248,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return LIBRARY_EXERCISES;
   }
 
-  function getCardio(session, location, style) {
+  function getCardio(session, location?, style?) {
     const selectedStyle = style || state.trainingStyle;
     if (selectedStyle === "boxercise") {
       return { name: "Easy march in place", duration: "5 minutes", details: "Low impact · no equipment", cue: "March gently in place or take an easy walk. Keep both feet low, move at a conversational pace, and leave the punches for later in the session." };
@@ -1262,7 +1262,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     return CARDIO[session];
   }
 
-  function getWorkoutExercises(location, style) {
+  function getWorkoutExercises(location?, style?) {
     const selected = new Set(state.addedExerciseIds);
     const excluded = new Set(state.excludedExerciseIds);
     const coreExercises = getCoreExercises(location, style);
@@ -1892,7 +1892,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     };
     return labels[name] || name;
   }
-  function metricField(name, value, weightUnit, dataAttr, max, step = "1", labelOverride, placeholder) {
+  function metricField(name, value, weightUnit, dataAttr, max, step = "1", labelOverride?, placeholder?) {
     const label = labelOverride ?? metricLabel(name, weightUnit);
     const placeholderAttr = placeholder !== undefined && placeholder !== "" ? ` placeholder="${esc(String(placeholder))}"` : "";
     return `<label>${esc(label)}<input type="number" min="${["sets", "reps"].includes(name) ? 1 : 0}" max="${max}" step="${step}" inputmode="${step === "1" ? "numeric" : "decimal"}" data-${dataAttr}="${esc(name)}" value="${esc(String(value ?? ""))}"${placeholderAttr}></label>`;
@@ -2250,7 +2250,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
       return;
     }
     if (activeWorkout.finished) {
-      const doneSets = Object.values(activeWorkout.sets).flat().filter((set) => set.done).length;
+      const doneSets = Object.values(activeWorkout.sets).flat().filter((set: any) => set.done).length;
       const totalSets = activeWorkout.exercises.reduce((total, exercise) => total + getSetCount(exercise), 0);
       const minutes = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
       content.innerHTML = `<div class="card session-complete"><span class="completion-mark" aria-hidden="true">✓</span><p class="eyebrow">YOU SHOWED UP</p><h1>That counts.<br><em>All of it.</em></h1><p>You made time for yourself and moved your body. That's worth celebrating — whether or not every set was finished.</p><div class="completion-stats"><div><strong>${doneSets}/${totalSets}</strong><span>sets checked</span></div><div><strong>${minutes}</strong><span>minutes here</span></div></div><button class="button button-dark" data-complete-workout>Save this session <span aria-hidden="true">↗</span></button></div>`;
@@ -3291,7 +3291,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
     void submitFeedback(event.currentTarget);
   });
 
-  function fillFeedbackSelect(select, entries, placeholder, selectedValue) {
+  function fillFeedbackSelect(select, entries, placeholder, selectedValue?) {
     select.innerHTML = `<option value="">${esc(placeholder)}</option>`
       + entries.map((entry) => `<option value="${esc(entry.id)}"${entry.id === selectedValue ? " selected" : ""}>${esc(entry.label)}</option>`).join("");
   }
@@ -3359,7 +3359,7 @@ import { sanitizeExerciseMetrics as sanitizeExerciseMetricsData, sanitizeRoutine
 
     document.addEventListener("click", (event) => {
       const accountMenu = document.getElementById("account-menu");
-      if (accountMenu && accountMenu.open && !accountMenu.contains(event.target)) {
+      if (accountMenu && accountMenu.open && !accountMenu.contains(event.target as Node)) {
         accountMenu.open = false;
       }
     });

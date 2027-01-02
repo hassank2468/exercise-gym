@@ -13,7 +13,7 @@ export function sanitizeExerciseMetrics(metrics, allowedExerciseIds) {
   if (!metrics || typeof metrics !== "object" || Array.isArray(metrics)) return {};
   const allowed = new Set(allowedExerciseIds);
   return Object.fromEntries(Object.entries(metrics).filter(([id]) => allowed.has(id)).map(([id, value]) => {
-    const metric = value && typeof value === "object" ? value : {};
+    const metric: Record<string, unknown> = value && typeof value === "object" ? value as Record<string, unknown> : {};
     return [id, {
       sets: boundedCount(metric.sets, 20),
       reps: boundedCount(metric.reps, 99),
